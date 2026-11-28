@@ -129,6 +129,11 @@ function privacyRow(host: HTMLElement, online: Online): HTMLElement {
   a.target = '_blank';
   a.rel = 'noopener';
   a.textContent = 'Privacy';
+  const credits = document.createElement('a');
+  credits.href = 'credits.html';
+  credits.target = '_blank';
+  credits.rel = 'noopener';
+  credits.textContent = 'Credits';
   const del = node('button', 'link', 'Delete my data') as HTMLButtonElement;
   del.type = 'button';
   del.addEventListener('click', () => {
@@ -146,7 +151,7 @@ function privacyRow(host: HTMLElement, online: Online): HTMLElement {
       );
     });
   });
-  row.append(a, ' · ', del);
+  row.append(a, ' · ', credits, ' · ', del);
   return row;
 }
 
