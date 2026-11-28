@@ -32,8 +32,8 @@ References: Chitlang village photo (dense houses stacked on a forested slope, pi
 ## Look decisions, round 2 (2026-11-08)
 References in docs/reference/: target-lane-roof.png and target-village-backdrop.png (AI video frames: sunlit tile roofs, dense village, huge cliff backdrop), himalaya-valley-photo.jpg (valley village with snow range behind).
 - Look: STYLISED but lit like the target (warm directional sun, soft shadows, haze, tone-mapped sunset). Not photoreal.
-- Quality tiers: Low = today's look (the default on slower phones); Medium/High add shadows, tone mapping and bloom. The player picks in a settings choice before play; baseline High target device is iPhone 13.
-- The locks "stock materials only, no custom shaders, no post-processing" are lifted ONLY for the High/Medium tiers and only via three's own built-in passes (no hand-written shaders). Low stays stock.
+- Quality tiers: Low = today's lighting, materials and no post (the default on slower phones); geometry-only changes that add no material, light or pass (such as the re-sculpted hero) apply to every tier; Medium/High add shadows, tone mapping and bloom. The player picks in a settings choice before play; baseline High target device is iPhone 13.
+- The locks "stock materials only, no custom shaders, no post-processing" are lifted ONLY for the High/Medium tiers and only via three's own built-in passes (no hand-written shaders). Low stays stock. 'Stock materials' means three.js's built-in material classes, MeshPhysicalMaterial included, with their built-in maps (an env map from RoomEnvironment through PMREM). It excludes ShaderMaterial, RawShaderMaterial and onBeforeCompile. Physical materials and the env map are allowed on Medium/High only; GTAO only on High with a fine pointer until an iPhone 13 measure clears it for phones (amended 2026-11-28, owner).
 - Camera stays third-person.
 - Backdrop: a Himalayan snow range and layered hills at sunset behind the village.
 - Models: CC0 free assets first; replacing primitives with real models is considered and implemented AFTER the MVP.

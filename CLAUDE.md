@@ -22,7 +22,7 @@ Full spec: `docs/zipline-plan.md` (read the relevant section before each milesto
 
 > **Precedence (decided 2026-11-09):** `docs/lean-scope.md` (2026-11-06) supersedes this file and the full plan where they conflict. Items below marked ~~struck~~ are DROPPED by it; do not build or follow them. If anything else here conflicts with lean-scope, stop and ask.
 
-- Renderer: three.js `WebGLRenderer`, exact version pinned. Stock materials only: no hand-written custom shaders. Post-processing (three's own passes) and shadows are allowed ONLY in the Medium/High quality tiers; the Low tier stays stock (decided 2026-11-08, see docs/graphics-spec.md).
+- Renderer: three.js `WebGLRenderer`, exact version pinned. Stock materials only: no hand-written custom shaders. Post-processing (three's own passes) and shadows are allowed ONLY in the Medium/High quality tiers; the Low tier stays stock (decided 2026-11-08, see docs/graphics-spec.md). (Amended 2026-11-28, owner: MeshPhysicalMaterial and a RoomEnvironment env map count as stock, Medium/High only; geometry-only changes such as the re-sculpted hero apply to every tier; GTAO on High with a fine pointer.)
 - Tooling: TypeScript strict, Vite, pnpm, Vitest. Vanilla DOM for UI, no framework.
 - Core (`src/core`): pure TS, deterministic, fixed 60 Hz, NO imports of three or DOM. `step(state, input, world, cfg)`. No physics engine. Rope is a straight chord (sag is visual only). World is AABBs (house yaw in 0/90/180/270). Landing and wall impact are geometric speed/angle rules.
 - Levels: JSON validated with zod. JSON is the gameplay source of truth; GLB is visuals only (`part_*` nodes, primitive fallback when a part is missing). NOTE: lean-scope item 4 drops the GLB pipeline and multi-level content; exactly one level (L1), primitives only.
@@ -35,7 +35,7 @@ Full spec: `docs/zipline-plan.md` (read the relevant section before each milesto
 - Cloud Village: a Classic level, one hand-placed (ADR 0016, 2026-11-17; supersedes the 2026-11-12 "fourth mode" amendment in `docs/lean-scope.md`).
 - Feel model details: `docs/adr/0001-feel-model.md`.
 - ~~Preview help: release window shown in L1a/L1b, colour only in L1c.~~ DROPPED by lean-scope item 4 (no L1a/L1b/L1c ladder).
-- Hero: neutral parkour runner (placeholder mannequin).
+- Hero: neutral parkour runner. Amended 2026-11-28 (owner): a GLB hero (`hero_newari.glb`, CC BY 3.0 madtrollstudio, credit in game) driven by the same heroPose channels, lazy-loaded; the primitive mannequin is the loading stand-in.
 - Input: Pointer Events, desktop (pointer lock + WASD) and touch (floating stick, look-drag, buttons) from day one. Engine-agnostic `InputFrame`.
 - Hosting: GitHub Pages, live at https://rubenkaksh.github.io/bhaaag/ (legacy mode serving the `gh-pages` branch, vite `--base=/bhaaag/`; GitHub's built-in pages-build-deployment action publishes each gh-pages push; the push itself is manual and STAYS manual by owner decision 2026-11-17c). Supersedes the earlier Cloudflare Pages decision (owner 2026-11-17).
 - MVP1 backlog (do NOT build yet): melee combat on balconies/roofs.

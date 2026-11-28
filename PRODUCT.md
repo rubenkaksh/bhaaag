@@ -44,7 +44,7 @@ Stated in `docs/lean-scope.md` ("Dropped, do NOT build") and `CLAUDE.md`:
 - Modes beyond Classic L1 and Dragon Chase. Amendment 2026-11-10b: plus the Nagarkot->Bhaktapur strategy run (one generated level); plus Cloud Village (Amendment 2026-11-12); no fifth mode, no level select, except graph levels per lean-scope Amendment 2026-11-13, each a lobby entry; no per-level progression.
 - Health pips or checkpoints beyond near-instant restart (one-hit death).
 - Amendment 2026-11-10b: a sim-driven level validator stays out; only a pure-graph BFS unit test guards the generated maze. Free-aim zipline in the maze mode is out (fixed lines only); a cushion under every roof is out (cushions are rare destinations).
-  Stated in `CLAUDE.md` Locked decisions and `docs/lean-scope.md` Budget: no hand-written custom shaders, no GLB hero model (procedural primitives and stock materials). Small baked textures allowed since 2026-11-09 (graphics overhaul).
+  Stated in `CLAUDE.md` Locked decisions and `docs/lean-scope.md` Budget: no hand-written custom shaders, no GLB hero model (procedural primitives and stock materials). **Amended 2026-11-28 (owner):** the hero may be a GLB model (`hero_newari.glb` from vidanta3d, CC BY 3.0, credit shown in game), loaded lazily with the primitive hero as the loading stand-in; the GLB level/prop pipeline stays a non-goal. Small baked textures allowed since 2026-11-09 (graphics overhaul).
 
 ## Product Principles
 
