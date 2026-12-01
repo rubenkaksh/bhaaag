@@ -1,10 +1,12 @@
 import { Group } from 'three';
 import type { HeroState } from '../../core/hero';
 import { AE_MANTLE } from './animEvents';
-import { DEAD, newHeroPoseInput } from './heroPose';
+import { ATTACHED, CLINGING, DEAD, newHeroPoseInput } from './heroPose';
 import { MantleBlend } from './mantleBlend';
 import type { HeroPoseInput } from './heroPose';
 import { HeroRig, updateHeroRig } from './heroRig';
+import type { GraphicsTier } from './graphicsTier';
+import type { HeroModel } from './heroModel';
 
 const TWO_PI = Math.PI * 2;
 const MAX_DT = 0.1;
@@ -32,6 +34,11 @@ export class HeroView {
   mantleOy = 0;
   mantleOz = 0;
   private hasDrawn = false;
+  // GLB hero (heroModel.ts): lazy chunk, Medium/High only; the primitive shows until it is ready
+  // and stays if the load fails. HeroRig keeps driving the pose either way.
+  private model: HeroModel | null = null;
+  private modelState = 0; // 0 not requested, 1 loading, 2 ready, 3 failed
+  private wantModel = false;
 
   constructor() {
     this.group = new Group();
@@ -72,6 +79,35 @@ export class HeroView {
     inp.dt = dtv;
     this.rig.yaw = yaw;
     updateHeroRig(this.rig, inp);
+    if (this.model !== null && this.model.root.visible) {
+      this.model.update(this.rig, inp.state === ATTACHED || inp.state === CLINGING, dtv);
+    }
+  }
+
+  /** Call when the tier is known or changes: Medium/High load and show the GLB hero, Low keeps the primitive. */
+  setTier(tier: GraphicsTier): void {
+    this.wantModel = tier !== 'low';
+    if (this.wantModel && this.modelState === 0) {
+      this.modelState = 1;
+      import('./heroModel')
+        .then((m) => m.loadHeroModel(this.rig))
+        .then((model) => {
+          this.model = model;
+          this.modelState = 2;
+          this.showModel();
+        })
+        .catch((err: unknown) => {
+          this.modelState = 3;
+          console.warn('hero.glb not loaded, keeping the primitive hero', err);
+        });
+    }
+    this.showModel();
+  }
+
+  private showModel(): void {
+    const on = this.wantModel && this.model !== null;
+    if (this.model !== null) this.model.root.visible = on;
+    for (const c of this.rig.root.children) if (c.name === 'heroSkin') c.visible = !on;
   }
 
   private clockDt(): number {

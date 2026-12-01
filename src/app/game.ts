@@ -1191,6 +1191,7 @@ export function startGame(
     hv.impact = animImpact;
     hv.win = phase === 'won' ? 1 : 0;
     hv.hookFlying = cur.hook.state === HOOK_FLYING ? 1 : 0;
+    heroView.setTier(gs.getTier());
     heroView.update(prev, cur, alpha, frameDt);
     snapToCable(frameDt);
 
