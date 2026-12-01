@@ -3,7 +3,7 @@
 // login in a later milestone). Every call has a timeout and never throws: failure means "no online result".
 import l1 from '../../../content/levels/l1.json';
 import { cfgHash } from '../cfgHash';
-import type { ModeStore } from '../modes/mode';
+import type { GameMode, ModeStore } from '../modes/mode';
 import { rowsToOverrides } from '../remoteConfig';
 import { resolveCfg } from '../tuning';
 import type { TuningWarn } from '../tuningOverrides';
@@ -33,6 +33,26 @@ export const BOARD_MODES: Record<BoardMode, { level: string; higherIsBetter: boo
 };
 /** Chase has no level file; this version is bumped by hand if the endless generator changes the score. */
 const CHASE_LEVEL_VERSION = 1;
+
+/** One Classic level's board: the lobby level id (`p_level`) and the GameMode whose tuning it plays on. */
+export interface BoardLevel {
+  id: string;
+  tuning: GameMode;
+}
+/** The legacy board (Descent, key `classic`); the default when no level is given. */
+export const L1_BOARD: BoardLevel = { id: 'l1', tuning: 'classic' };
+/**
+ * Per-level board versions (level JSON `version` is a schema literal, always 1). Bump a level's entry by hand
+ * when its layout changes times: that starts a new board, and it needs a new `cfg_versions` row first. Default 1.
+ */
+export const LEVEL_BOARD_VERSION: Record<string, number> = { l1: l1.version };
+
+/** The cfg hash a board is keyed on: Chase hashes its own section, a Classic level hashes its id and version. */
+export function boardHash(mode: BoardMode, level: BoardLevel = L1_BOARD): Promise<string> {
+  if (mode === 'chase')
+    return cfgHash(BOARD_MODES.chase.level, CHASE_LEVEL_VERSION, resolveCfg('chase'), ['chase']);
+  return cfgHash(level.id, LEVEL_BOARD_VERSION[level.id] ?? 1, resolveCfg(level.tuning));
+}
 
 export interface BoardRow {
   name: string;
@@ -79,12 +99,11 @@ export function createOnline(cfg: OnlineConfig) {
   const store = cfg.store ?? defaultStore();
   const rest = cfg.url.replace(/\/$/, '') + '/rest/v1';
   const headers = { apikey: cfg.key, 'Content-Type': 'application/json' };
-  const hashFor = (mode: BoardMode): Promise<string> =>
-    cfg.hash
-      ? cfg.hash()
-      : mode === 'chase'
-        ? cfgHash(BOARD_MODES.chase.level, CHASE_LEVEL_VERSION, resolveCfg('chase'), ['chase'])
-        : cfgHash('l1', l1.version, resolveCfg('classic'));
+  const hashFor = (mode: BoardMode, level: BoardLevel): Promise<string> =>
+    cfg.hash ? cfg.hash() : boardHash(mode, level);
+  /** `p_level`: 'endless' for Chase, the level id for Classic. */
+  const levelId = (mode: BoardMode, level: BoardLevel): string =>
+    mode === 'chase' ? BOARD_MODES.chase.level : level.id;
 
   const call = async (path: string, init?: RequestInit, ms = TIMEOUT_MS): Promise<unknown> => {
     const ctl = new AbortController();
@@ -142,7 +161,11 @@ export function createOnline(cfg: OnlineConfig) {
       }
     },
     /** Posts one run (`ticks` = run ticks for Classic, points for Chase). Null when there is no player, no network, a timeout or a server rejection. */
-    async submit(ticks: number, mode: BoardMode = 'classic'): Promise<SubmitResult | null> {
+    async submit(
+      ticks: number,
+      mode: BoardMode = 'classic',
+      level: BoardLevel = L1_BOARD,
+    ): Promise<SubmitResult | null> {
       const p = loadPlayer();
       if (!p || !Number.isInteger(ticks) || ticks <= 0) return null;
       const out = (await call('/rpc/submit_run', {
@@ -152,8 +175,8 @@ export function createOnline(cfg: OnlineConfig) {
           p_secret: p.secret,
           p_name: p.name,
           p_mode: mode,
-          p_level: BOARD_MODES[mode].level,
-          p_cfg_hash: await hashFor(mode),
+          p_level: levelId(mode, level),
+          p_cfg_hash: await hashFor(mode, level),
           p_ticks: ticks,
         }),
       })) as { best_ticks: number; is_new_best: boolean }[] | null;
@@ -215,14 +238,18 @@ export function createOnline(cfg: OnlineConfig) {
       return true;
     },
     /** Best values of this player and their friends, best first. Empty on any failure. */
-    async friendsTop(n: number, mode: BoardMode = 'classic'): Promise<FriendRow[]> {
+    async friendsTop(
+      n: number,
+      mode: BoardMode = 'classic',
+      level: BoardLevel = L1_BOARD,
+    ): Promise<FriendRow[]> {
       const p = loadPlayer();
       if (!p) return [];
       const out = (await rpc('friends_board', {
         ...creds(p),
         p_mode: mode,
-        p_level: BOARD_MODES[mode].level,
-        p_cfg_hash: await hashFor(mode),
+        p_level: levelId(mode, level),
+        p_cfg_hash: await hashFor(mode, level),
         p_n: n,
       })) as { name: string; ticks: number; is_me: boolean }[] | null;
       return Array.isArray(out)
@@ -237,10 +264,14 @@ export function createOnline(cfg: OnlineConfig) {
       );
     },
     /** Top `n` for the current config hash, best first (fastest Classic time, highest Chase score). Empty on any failure. */
-    async top(n: number, mode: BoardMode = 'classic'): Promise<BoardRow[]> {
-      const { level, higherIsBetter } = BOARD_MODES[mode];
-      const dir = higherIsBetter ? 'desc' : 'asc';
-      const q = `/bests?mode=eq.${mode}&level=eq.${level}&cfg_hash=eq.${await hashFor(mode)}&select=ticks,players(display_name)&order=ticks.${dir}&limit=${n}`;
+    async top(
+      n: number,
+      mode: BoardMode = 'classic',
+      level: BoardLevel = L1_BOARD,
+    ): Promise<BoardRow[]> {
+      const dir = BOARD_MODES[mode].higherIsBetter ? 'desc' : 'asc';
+      const id = encodeURIComponent(levelId(mode, level));
+      const q = `/bests?mode=eq.${mode}&level=eq.${id}&cfg_hash=eq.${await hashFor(mode, level)}&select=ticks,players(display_name)&order=ticks.${dir}&limit=${n}`;
       const out = (await call(q)) as
         { ticks: number; players: { display_name: string } | null }[] | null;
       return Array.isArray(out)

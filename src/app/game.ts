@@ -215,6 +215,8 @@ export function startGame(
   leaderboard: LeaderboardPort = createLocalLeaderboard(),
   /** nagarkot-home only: level, kit dressing and path camera from the lazy chunk (homeAssets.ts). */
   home?: HomeBundle,
+  /** Classic only: the lobby level id whose online board this run posts to; undefined = no online board. */
+  boardLevel?: string,
 ): GameHandle {
   const cfg = resolveCfg(mode);
   let camCfg = cfg.camera;
@@ -787,9 +789,12 @@ export function startGame(
         const res = finishRun(mode, clock, best, leaderboard, bestStore);
         best = res.best;
         hudUi.showWin(res.seconds, best);
-        if (mode === 'classic') {
+        if (!isChase && boardLevel !== undefined) {
           const ticks = clock.runTicks;
-          void import('../adapters/ui/boardPanel').then((m) => m.mountBoard(hudUi.winExtra, ticks));
+          const level = { id: boardLevel, tuning: mode };
+          void import('../adapters/ui/boardPanel').then((m) =>
+            m.mountBoard(hudUi.winExtra, ticks, 'classic', level),
+          );
         }
         hudUi.pulseTimer();
       }
@@ -998,7 +1003,8 @@ export function startGame(
   const panExtent = hasGoal ? Math.hypot(goalCx - world.spawn.x, goalCz - world.spawn.z) : 40;
   const panStart = new Vec3(
     panMidX,
-    Math.max(world.spawn.y, hasGoal ? goalCy : world.spawn.y) + Math.min(260, Math.max(60, panExtent * 0.8)),
+    Math.max(world.spawn.y, hasGoal ? goalCy : world.spawn.y) +
+      Math.min(260, Math.max(60, panExtent * 0.8)),
     panMidZ + Math.min(120, panExtent * 0.35),
   );
   const panLook = new Vec3(panMidX, panMidY, panMidZ);
