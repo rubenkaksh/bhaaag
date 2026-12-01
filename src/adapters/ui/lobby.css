@@ -26,12 +26,30 @@
 #lobby.off {
   display: none;
 }
+/* Painted plates (owner reference art 2026-12-01, repainted with local Flux to the in-game hero and palette, no HUD).
+   Layers: legibility scrim, plate, sunset gradient (shows while the plate loads or if it fails). */
+#lobby-art,
+#loading {
+  --sunset: linear-gradient(180deg, #3b2a5c 0%, #a8443f 45%, #ee9a4a 80%, #ffe3a8 100%);
+}
 #lobby-art {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   z-index: 0;
+  background:
+    linear-gradient(180deg, rgba(40, 14, 30, 0.55) 0%, rgba(40, 14, 30, 0) 28%, rgba(40, 14, 30, 0) 55%, rgba(40, 14, 30, 0.7) 100%),
+    url('./img/lobby-land.webp') center 55% / cover no-repeat,
+    var(--sunset);
+}
+@media (orientation: portrait) {
+  #lobby-art {
+    background:
+      linear-gradient(180deg, rgba(40, 14, 30, 0.55) 0%, rgba(40, 14, 30, 0) 28%, rgba(40, 14, 30, 0) 50%, rgba(40, 14, 30, 0.75) 100%),
+      url('./img/lobby-port.webp') center / cover no-repeat,
+      var(--sunset);
+  }
 }
 #lobby > :not(#lobby-art) {
   position: relative;
@@ -376,7 +394,10 @@
   gap: 3vh;
   padding: max(3vh, env(safe-area-inset-top, 0px)) 4vw max(3vh, env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
-  background: linear-gradient(180deg, #3b2a5c 0%, #a8443f 45%, #ee9a4a 80%, #ffe3a8 100%);
+  background:
+    linear-gradient(180deg, rgba(40, 14, 30, 0.35) 0%, rgba(40, 14, 30, 0.6) 100%),
+    url('./img/loading-land.webp') center / cover no-repeat,
+    var(--sunset);
   color: #fff6e4;
   font-family:
     system-ui,
@@ -384,6 +405,28 @@
     sans-serif;
   user-select: none;
   -webkit-user-select: none;
+}
+@media (orientation: portrait) {
+  #loading {
+    background:
+      linear-gradient(180deg, rgba(40, 14, 30, 0.35) 0%, rgba(40, 14, 30, 0.6) 100%),
+      url('./img/loading-port.webp') center / cover no-repeat,
+      var(--sunset);
+  }
+}
+/* Warm the loading plate while the lobby is up, so it is ready when PLAY shows it (no JS). */
+#lobby::after {
+  content: url('./img/loading-land.webp');
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+@media (orientation: portrait) {
+  #lobby::after {
+    content: url('./img/loading-port.webp');
+  }
 }
 #loading.off {
   display: none;
