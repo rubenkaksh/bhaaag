@@ -1,7 +1,7 @@
 // Win-screen leaderboard panel (L4): name entry (first time) and the top Classic times. Everything online
 // goes through the lazy ../../app/online chunk; with no Supabase config, or on any failure, the panel stays
 // empty or shows one quiet line, and PLAY AGAIN is never blocked.
-import type { BoardMode, BoardRow, FriendRow, Online } from '../../app/online';
+import type { BoardLevel, BoardMode, BoardRow, FriendRow, Online } from '../../app/online';
 import { formatRunTime } from './hud';
 
 type Loader = () => Promise<{ appOnline(): Online | null }>;
@@ -12,6 +12,14 @@ const MODE_UI: Record<BoardMode, { title: string; noun: string; fmt: (v: number)
   classic: { title: 'Classic leaderboard', noun: 'time', fmt: (v) => formatRunTime(v / 60) },
   chase: { title: 'Dragon Chase leaderboard', noun: 'score', fmt: (v) => String(Math.floor(v)) },
 };
+
+/**
+ * The line under a posted run. A failed submit (offline, timeout, unknown config, rate limit) used to be
+ * silent; now it always says so, so a hash mismatch can never hide again (week-49 plan, B2).
+ */
+export function submitNote(saved: boolean, noun: string): string {
+  return saved ? '' : `Your ${noun} was not saved to the leaderboard. It stays on this device.`;
+}
 
 function node(tag: string, cls: string, text = ''): HTMLElement {
   const e = document.createElement(tag);
@@ -45,11 +53,12 @@ export function renderRows(
   return ol;
 }
 
-/** Fills `host` for one finished run (`ticks` = run ticks for Classic, points for Chase). Safe to call with no network. */
+/** Fills `host` for one finished run (`ticks` = run ticks for Classic, points for Chase). `level`: the Classic level's board (ignored for Chase). Safe to call with no network. */
 export function mountBoard(
   host: HTMLElement,
   ticks: number,
   mode: BoardMode = 'classic',
+  level?: BoardLevel,
   load: Loader = () => import('../../app/online'),
 ): void {
   host.replaceChildren();
@@ -58,8 +67,8 @@ export function mountBoard(
     .then(async (m) => {
       const online = m.appOnline();
       if (online === null) return;
-      if (online.hasPlayer()) await post(host, online, ticks, mode);
-      else askName(host, online, ticks, mode);
+      if (online.hasPlayer()) await post(host, online, ticks, mode, level);
+      else askName(host, online, ticks, mode, level);
     })
     .catch(() => undefined);
 }
@@ -69,15 +78,17 @@ async function post(
   online: Online,
   ticks: number,
   mode: BoardMode,
+  level: BoardLevel | undefined,
 ): Promise<void> {
   const ui = MODE_UI[mode];
   const status = node('p', 'board-note', `Posting your ${ui.noun}...`);
   host.replaceChildren(status);
-  const res = await online.submit(ticks, mode);
+  const res = await online.submit(ticks, mode, level);
   await online.redeemPending();
-  const rows = await online.top(TOP_N, mode);
+  const rows = await online.top(TOP_N, mode, level);
+  const unsaved = submitNote(res !== null, ui.noun);
   if (rows.length === 0) {
-    status.textContent = res ? '' : `Offline: your ${ui.noun} is saved on this device.`;
+    status.textContent = unsaved;
     return;
   }
   const mine = res?.bestTicks ?? ticks;
@@ -98,7 +109,7 @@ async function post(
     friends.classList.add('on');
     global.classList.remove('on');
     list.replaceChildren(node('p', 'board-note', 'Loading...'));
-    const fr = await online.friendsTop(TOP_N, mode);
+    const fr = await online.friendsTop(TOP_N, mode, level);
     if (!friends.classList.contains('on')) return; // user switched back meanwhile
     list.replaceChildren(
       fr.length > 0
@@ -112,6 +123,7 @@ async function post(
   const added = online.takeNotice();
   host.replaceChildren(
     node('h2', 'board-title', ui.title),
+    ...(unsaved ? [node('p', 'board-note board-unsaved', unsaved)] : []),
     ...(added ? [node('p', 'board-note', `You and ${added} are now friends.`)] : []),
     tabs,
     list,
@@ -184,7 +196,13 @@ function inviteButton(online: Online): HTMLElement {
   return wrap;
 }
 
-function askName(host: HTMLElement, online: Online, ticks: number, mode: BoardMode): void {
+function askName(
+  host: HTMLElement,
+  online: Online,
+  ticks: number,
+  mode: BoardMode,
+  level: BoardLevel | undefined,
+): void {
   const form = node('form', 'board-form');
   const input = document.createElement('input');
   input.type = 'text';
@@ -205,7 +223,7 @@ function askName(host: HTMLElement, online: Online, ticks: number, mode: BoardMo
       err.textContent = 'Use 3 to 20 characters.';
       return;
     }
-    void post(host, online, ticks, mode);
+    void post(host, online, ticks, mode, level);
   });
   host.replaceChildren(form);
 }

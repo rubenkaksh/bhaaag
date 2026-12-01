@@ -91,6 +91,20 @@ export function playKey(
   return (levels.find((l) => l.id === sel.level) ?? levels[0]).key;
 }
 
+/**
+ * The online board a Classic run posts to: the level id, so every Classic level has its own board. Other modes
+ * (Chase) have their own board elsewhere; local and library builder levels live on one device, so they post nothing.
+ */
+export function classicBoardLevel(
+  sel: Selection,
+  levels: readonly LevelEntry[] = classicLevels(true),
+): string | undefined {
+  if (sel.mode !== 'classic') return undefined;
+  const e = levels.find((l) => l.id === sel.level) ?? levels[0];
+  if (e === undefined || e.builder === 'local' || e.builder === 'library') return undefined;
+  return e.id;
+}
+
 /** Old `?mode=` values (strategy, village, g:<id>) are a Classic level now. */
 export function legacyLevel(modeParam: string | null): string | null {
   if (modeParam === null) return null;
