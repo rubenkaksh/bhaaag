@@ -159,6 +159,7 @@ function play(sel: Selection): void {
     return;
   }
   const lazy =
+    key === 'chase' ||
     key === 'village' ||
     key === 'home' ||
     key === 'strategy' ||
@@ -194,11 +195,26 @@ function play(sel: Selection): void {
     );
     return;
   }
-  // Cloud Village, graph levels and builder levels: fetch their code and data on demand (kept out of the initial chunk).
+  // Dragon Chase, Cloud Village, graph levels and builder levels: fetch their code and data on demand (kept out of the initial chunk).
   if (starting) return;
   starting = true;
   lobby.setBusy('LOADING…');
   const prepare = async (): Promise<GameHandle> => {
+    if (key === 'chase') {
+      const { DragonSpriteView } = await import('../adapters/render/chase/dragonSpriteView');
+      return startGame(
+        canvas,
+        document.body,
+        key,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        board,
+        DragonSpriteView,
+      );
+    }
     if (key === 'village') {
       const { village } = await import('./villageAssets');
       return startGame(
