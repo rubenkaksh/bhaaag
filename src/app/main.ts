@@ -1,7 +1,7 @@
 import './zodConfig';
 import { startGame } from './game';
 import { bestLabel, readBest, isGraphMode } from './modes/mode';
-import { classicLevels } from './modes/levels';
+import { classicBoardLevel, classicLevels } from './modes/levels';
 import { resolvePlayKey } from './modes/registry';
 import type { GameHandle } from './game';
 import type { Selection } from './modes/levels';
@@ -147,6 +147,7 @@ function play(sel: Selection): void {
   }
   const key = resolvePlayKey(sel, playable());
   const id = sel.mode === 'chase' ? 'chase' : sel.level;
+  const board = classicBoardLevel(sel, playable());
   if (game !== null && runningId !== id) {
     game.destroy();
     game = null;
@@ -166,7 +167,17 @@ function play(sel: Selection): void {
   if (!lazy) {
     lobby.setBusy(null);
     try {
-      game = startGame(canvas, document.body, key);
+      game = startGame(
+        canvas,
+        document.body,
+        key,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        board,
+      );
       runningId = id;
       lobby.hide();
     } catch (e) {
@@ -181,7 +192,17 @@ function play(sel: Selection): void {
   const prepare = async (): Promise<GameHandle> => {
     if (key === 'village') {
       const { village } = await import('./villageAssets');
-      return startGame(canvas, document.body, key, village);
+      return startGame(
+        canvas,
+        document.body,
+        key,
+        village,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        board,
+      );
     }
     if (key === 'home') {
       const { loadHome } = await import('./homeAssets');
@@ -194,11 +215,22 @@ function play(sel: Selection): void {
         undefined,
         undefined,
         loadHome(),
+        board,
       );
     }
     if (isGraphMode(key)) {
       const { graphAssets } = await import('./graphAssets');
-      return startGame(canvas, document.body, key, undefined, undefined, graphAssets);
+      return startGame(
+        canvas,
+        document.body,
+        key,
+        undefined,
+        undefined,
+        graphAssets,
+        undefined,
+        undefined,
+        board,
+      );
     }
     const o = await levelOverrideFor(sel);
     return startGame(
@@ -210,6 +242,7 @@ function play(sel: Selection): void {
       undefined,
       undefined,
       o?.home,
+      board,
     );
   };
   void prepare()
