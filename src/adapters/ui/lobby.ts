@@ -6,12 +6,13 @@ import {
   saveGraphicsTier,
 } from '../render/graphicsTier';
 import type { GraphicsTier } from '../render/graphicsTier';
-import { classicLevels, loadSelection, saveSelection } from '../../app/modes/levels';
+import { classicLevels, loadSelection, lobbyLevels, saveSelection } from '../../app/modes/levels';
 import type { LevelEntry, Selection } from '../../app/modes/levels';
 import { MODE_IDS, lobbyModes } from '../../app/modes/registry';
 import { hasLocalBuilderLevel } from '../../content/builder/store';
 import { ORIENT_LABEL, ORIENT_PREFS } from './orientation';
 import type { OrientationControl } from './orientation';
+import { icon, iconSprite, tierIcon } from './lobbyIcons';
 
 // Lobby / start page (T273). DOM + inline SVG only: no images, no network.
 // The game is created by the caller on the first PLAY, so nothing ticks
@@ -50,6 +51,23 @@ const ART = `<svg id="lobby-art" viewBox="0 0 160 90" preserveAspectRatio="xMidY
 </g>
 </svg>`;
 
+/** Controls, as icons (owner 2026-11-25: jump and move are icons, the aim hint is gone). Shown on the loading screen. */
+const row = (cls: string, ic: string, name: string, how: string): string =>
+  `<div class="${cls}">${icon(ic)}<b>${name}</b> <span>${how}</span></div>`;
+const HINTS =
+  '<div class="how">' +
+  row('desk', 'move', 'Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>') +
+  row('desk', 'jump', 'Jump', '<kbd>Space</kbd>') +
+  row('desk', 'hook', 'Hook', '<kbd>E</kbd> or click') +
+  row('desk', 'brake', 'Brake', 'hold <kbd>R</kbd>') +
+  row('desk', 'climb', 'Climb', 'hold <kbd>F</kbd> at a ledge') +
+  row('desk', 'menu', 'Menu', '<kbd>Esc</kbd>') +
+  row('touch-only', 'move', 'Move', 'left thumb') +
+  row('touch-only', 'jump', 'Jump', 'big button') +
+  row('touch-only', 'hook', 'Hook', 'double tap JUMP') +
+  row('touch-only', 'brake', 'Brake / Climb', 'hold the button') +
+  '</div>';
+
 export type LobbyHandlers = {
   onPlay: (sel: Selection) => void;
   onMenu: () => void;
@@ -74,36 +92,38 @@ export function createLobby(root: HTMLElement, h: LobbyHandlers): Lobby {
     '<div class="mid">' +
     '<div id="lobby-mode" role="radiogroup" aria-label="Game mode">' +
     lobbyModes()
-      .map((m) => `<button type="button" role="radio" data-mode="${m.id}">${m.label}</button>`)
+      .map(
+        (m) =>
+          `<button type="button" role="radio" data-mode="${m.id}" aria-label="${m.label}">${icon(m.id, 'ic-mode')}<span>${m.label}</span></button>`,
+      )
       .join('') +
     '</div>' +
     '<div id="lobby-level" role="radiogroup" aria-label="Classic level"></div>' +
     '<button id="lobby-play" type="button">PLAY</button><p id="lobby-best"></p><p id="lobby-notice" role="alert" hidden></p>' +
     '<div id="lobby-gfx" role="radiogroup" aria-label="Graphics quality"><span class="lbl">Graphics</span>' +
     GRAPHICS_TIERS.map(
-      (t) =>
-        `<button type="button" role="radio" data-tier="${t}" title="${TIER_INFO[t].desc}">${TIER_INFO[t].label}</button>`,
+      (t, i) =>
+        `<button type="button" role="radio" data-tier="${t}" title="${TIER_INFO[t].desc}" aria-label="${TIER_INFO[t].label} graphics">${tierIcon(i + 1)}<span>${TIER_INFO[t].label}</span></button>`,
     ).join('') +
     '</div><p id="lobby-gfx-desc"></p>' +
     '<div id="lobby-orient" role="radiogroup" aria-label="Screen orientation"><span class="lbl">Screen</span>' +
     ORIENT_PREFS.map(
-      (o) => `<button type="button" role="radio" data-orient="${o}">${ORIENT_LABEL[o]}</button>`,
+      (o) =>
+        `<button type="button" role="radio" data-orient="${o}" aria-label="${ORIENT_LABEL[o]}">${icon(o)}<span>${ORIENT_LABEL[o]}</span></button>`,
     ).join('') +
-    '</div></div>' +
-    '<div class="how">' +
-    '<div class="desk"><b>Move</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>' +
-    '<div class="desk"><b>Hook</b> <kbd>E</kbd> or click</div>' +
-    '<div class="desk"><b>Brake</b> hold <kbd>R</kbd></div>' +
-    '<div class="desk"><b>Climb</b> hold <kbd>F</kbd> at a ledge</div>' +
-    '<div class="desk"><b>Jump</b> <kbd>Space</kbd></div>' +
-    '<div class="desk"><b>Menu</b> <kbd>Esc</kbd></div>' +
-    '<div class="touch-only"><b>Move</b> left thumb</div>' +
-    '<div class="touch-only"><b>Aim</b> tap an anchor</div>' +
-    '<div class="touch-only"><b>JUMP</b> big button, double tap = Hook</div>' +
-    '<div class="touch-only"><b>BRAKE / CLIMB</b> hold the button</div>' +
-    '<div class="hint">Portrait or landscape, both work</div>' +
-    '</div>';
+    '</div></div>';
+  root.insertAdjacentHTML('beforeend', iconSprite());
   root.appendChild(lobby);
+
+  // Loading screen (owner 2026-11-25): after PLAY the control hints show here, not in the lobby.
+  // Plain sunset gradient for now; the final background waits for the owner's reference art.
+  const loading = document.createElement('div');
+  loading.id = 'loading';
+  loading.className = 'off';
+  loading.setAttribute('role', 'status');
+  loading.innerHTML = '<p class="ld-label"></p><div class="ld-bar"><i></i></div>' + HINTS;
+  root.appendChild(loading);
+  const loadingLabel = loading.querySelector<HTMLElement>('.ld-label');
 
   const playQ = lobby.querySelector<HTMLButtonElement>('#lobby-play');
   const bestQ = lobby.querySelector<HTMLElement>('#lobby-best');
@@ -168,8 +188,11 @@ export function createLobby(root: HTMLElement, h: LobbyHandlers): Lobby {
   );
   function renderLevels(): void {
     levels = classicLevels(hasLocalBuilderLevel());
-    levelEl.innerHTML = levels
-      .map((l) => `<button type="button" role="radio" data-level="${l.id}">${l.label}</button>`)
+    levelEl.innerHTML = lobbyLevels(levels)
+      .map(
+        (l) =>
+          `<button type="button" role="radio" data-level="${l.id}" aria-label="${l.label}">${icon('level')}<span>${l.label}</span></button>`,
+      )
       .join('');
     for (const b of levelEl.querySelectorAll<HTMLButtonElement>('button')) {
       b.addEventListener('click', () => {
@@ -239,9 +262,12 @@ export function createLobby(root: HTMLElement, h: LobbyHandlers): Lobby {
     if (label !== null) {
       playBtn.disabled = true;
       playBtn.textContent = label;
+      if (loadingLabel !== null) loadingLabel.textContent = label;
+      loading.classList.remove('off');
     } else {
       playBtn.disabled = false;
       playBtn.textContent = started ? 'RESUME' : 'PLAY';
+      loading.classList.add('off');
     }
   }
   function notice(text: string | null): void {

@@ -164,14 +164,23 @@ function play(sel: Selection): void {
     isGraphMode(key) ||
     playable().find((l) => l.id === sel.level)?.builder !== undefined;
   if (!lazy) {
-    lobby.setBusy(null);
-    try {
-      game = startGame(canvas, document.body, key);
-      runningId = id;
-      lobby.hide();
-    } catch (e) {
-      startFailed(e);
-    }
+    // Paint the loading screen (with the control hints) before the synchronous start blocks the thread.
+    if (starting) return;
+    starting = true;
+    lobby.setBusy('LOADING…');
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        starting = false;
+        try {
+          game = startGame(canvas, document.body, key);
+          runningId = id;
+          lobby.setBusy(null);
+          lobby.hide();
+        } catch (e) {
+          startFailed(e);
+        }
+      }),
+    );
     return;
   }
   // Cloud Village, graph levels and builder levels: fetch their code and data on demand (kept out of the initial chunk).

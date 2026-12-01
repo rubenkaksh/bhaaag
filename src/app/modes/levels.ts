@@ -16,6 +16,8 @@ export interface LevelEntry {
   key: GameMode;
   /** 'local' = the builder's last Play level (localStorage), 'shipped' = content/builders file. */
   builder?: 'local' | 'shipped' | 'library';
+  /** Kept playable (URLs, playKey) but left out of the lobby's level row (owner D2, 2026-11-30). */
+  hidden?: boolean;
 }
 
 export const LOCAL_BUILDER_ID = 'builder';
@@ -30,8 +32,8 @@ export const SHOW_LEGACY_LEVELS = false;
 
 const HOME_LEVEL: LevelEntry = { id: DEFAULT_LEVEL, label: 'Nagarkot Home', key: 'home' };
 
-/** Hay Run (2026-11-20): the parkour-first graph level ships in the default Classic row, flag or not. */
-const HAY_LEVEL: LevelEntry = { id: 'hay-run', label: 'Hay Run', key: 'g:hay-run' };
+/** Hay Run (2026-11-20): hidden from the lobby by owner decision D2 (2026-11-30); `?level=hay-run` still plays it. */
+const HAY_LEVEL: LevelEntry = { id: 'hay-run', label: 'Hay Run', key: 'g:hay-run', hidden: true };
 
 const LEGACY_LEVELS: readonly LevelEntry[] = [
   { id: 'l1', label: 'Descent', key: 'classic' },
@@ -71,6 +73,10 @@ export function classicLevels(
   }
   return [...out, ...saved];
 }
+
+/** The levels the lobby lists: every entry not flagged `hidden`. */
+export const lobbyLevels = (levels: readonly LevelEntry[]): LevelEntry[] =>
+  levels.filter((l) => l.hidden !== true);
 
 export interface Selection {
   mode: Mode;
@@ -121,6 +127,9 @@ export function loadSelection(
     }
   };
   const known = (id: string | null): id is string => id !== null && levels.some((l) => l.id === id);
+  // A hidden level resolves from the URL only; a saved pick of it falls back to the default level.
+  const listed = (id: string | null): id is string =>
+    id !== null && levels.some((l) => l.id === id && l.hidden !== true);
   const m = q.get('mode');
   const legacy = legacyLevel(m);
   const saved = get(MODE_STORE_KEY);
@@ -132,8 +141,10 @@ export function loadSelection(
         : saved !== null && modeIds.includes(saved)
           ? saved
           : 'classic';
-  const wanted = q.get('level') ?? legacy ?? get(LEVEL_KEY);
-  return { mode, level: known(wanted) ? wanted : DEFAULT_LEVEL };
+  const fromUrl = q.get('level') ?? legacy;
+  if (fromUrl !== null) return { mode, level: known(fromUrl) ? fromUrl : DEFAULT_LEVEL };
+  const stored = get(LEVEL_KEY);
+  return { mode, level: listed(stored) ? stored : DEFAULT_LEVEL };
 }
 
 export function saveSelection(sel: Selection, store: Store | undefined = defaultStore()): void {
