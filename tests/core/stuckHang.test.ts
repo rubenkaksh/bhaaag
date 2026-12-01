@@ -111,7 +111,8 @@ describe('stuck hang (T352)', () => {
       }
     }
     expect(stuck).toEqual([]);
-  });
+    // Sweeps every tall face of both levels (~5.6 s on CI since PR #65); the 5 s default timed out.
+  }, 30_000);
 
   it('a wall jump from a hang pushes off the wall instead of re-hanging on it', () => {
     // Before the fix the jump went along the hanging yaw (into the wall) and the hero grabbed the
