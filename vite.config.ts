@@ -40,7 +40,11 @@ function csp(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler: () => [
-        { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: buildCsp(env) }, injectTo: 'head-prepend' },
+        {
+          tag: 'meta',
+          attrs: { 'http-equiv': 'Content-Security-Policy', content: buildCsp(env) },
+          injectTo: 'head-prepend',
+        },
       ],
     },
   };
@@ -48,6 +52,6 @@ function csp(): Plugin {
 
 export default defineConfig({
   plugins: [csp()],
-  build: { outDir: 'dist' },
+  build: { outDir: 'dist', rollupOptions: { input: { main: 'index.html', ride: 'ride.html' } } },
   test: { exclude: [...configDefaults.exclude, '.claude/**'] },
 });

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <title>Bhaaag Ride (prototype)</title>
+    <meta name="theme-color" content="#3b2a5c" />
+    <link rel="stylesheet" href="/src/ride/ride.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="r-hud">
+      <div id="r-speed"><b id="r-kmh">0</b><span>km/h</span></div>
+      <div id="r-spbar"><i id="r-spfill"></i></div>
+      <div id="r-surface">Dirt</div>
+      <div id="r-time">0:00.0</div>
+      <div id="r-grip"><i id="r-grip-fill"></i><span>SLIP</span></div>
+      <div id="r-map"></div>
+    </div>
+    <div id="r-msg" hidden>
+      <h1 id="r-msg-h"></h1>
+      <p id="r-msg-p"></p>
+    </div>
+    <div id="r-steer-zone"></div>
+    <div id="r-stick"><div id="r-knob"></div></div>
+    <button id="r-brake" type="button">BRAKE</button>
+    <button id="r-gas" type="button">GAS</button>
+    <button id="r-restart" type="button" aria-label="Restart">&#8635;</button>
+    <script type="module" src="/src/ride/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,242 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #3b2a5c;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  color: #fff;
+}
+canvas#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#r-hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+#r-speed {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  text-shadow: 0 1px 4px #0008;
+}
+#r-speed b {
+  font-size: 38px;
+  font-variant-numeric: tabular-nums;
+}
+#r-speed span {
+  font-size: 13px;
+  margin-left: 4px;
+  opacity: 0.85;
+}
+#r-surface {
+  position: absolute;
+  top: 68px;
+  left: 16px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #0006;
+}
+#r-time {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px #0008;
+}
+#r-grip {
+  position: absolute;
+  top: 104px;
+  left: 16px;
+  width: 96px;
+  height: 10px;
+  border-radius: 6px;
+  background: #0005;
+}
+#r-grip i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 6px;
+  background: #f2c230;
+}
+#r-grip span {
+  position: absolute;
+  left: 100px;
+  top: -3px;
+  font-size: 11px;
+  opacity: 0.8;
+  font-weight: 700;
+}
+#r-map {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 126px;
+  height: 8px;
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+  background: #0004;
+}
+#r-map div {
+  height: 100%;
+}
+#r-map em {
+  position: absolute;
+  top: -3px;
+  width: 4px;
+  height: 14px;
+  background: #fff;
+  border-radius: 2px;
+  box-shadow: 0 0 4px #000;
+}
+#r-msg {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #0008;
+  pointer-events: none;
+}
+#r-msg[hidden] {
+  display: none;
+}
+#r-msg h1 {
+  font-size: 34px;
+  margin: 0 0 6px;
+}
+#r-msg p {
+  margin: 0;
+  opacity: 0.9;
+}
+#r-steer-zone {
+  position: fixed;
+  left: 0;
+  top: 30%;
+  width: 55%;
+  bottom: 0;
+  touch-action: none;
+}
+#r-stick {
+  position: fixed;
+  width: 110px;
+  height: 110px;
+  margin: -55px 0 0 -55px;
+  border-radius: 50%;
+  border: 2px solid #fff6;
+  background: #fff2;
+  pointer-events: none;
+  display: none;
+}
+#r-stick.on {
+  display: block;
+}
+#r-knob {
+  position: absolute;
+  left: 35px;
+  top: 35px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #fffc;
+}
+#r-gas,
+#r-brake {
+  position: fixed;
+  border: 0;
+  border-radius: 50%;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#r-gas {
+  right: calc(18px + env(safe-area-inset-right));
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  width: 104px;
+  height: 104px;
+  background: #2f9a58cc;
+  font-size: 18px;
+  border: 3px solid #fff8;
+}
+#r-brake {
+  right: calc(138px + env(safe-area-inset-right));
+  bottom: calc(30px + env(safe-area-inset-bottom));
+  width: 76px;
+  height: 76px;
+  background: #c9372ccc;
+  font-size: 12px;
+  border: 3px solid #fff8;
+}
+#r-gas.on,
+#r-brake.on {
+  transform: scale(0.94);
+  filter: brightness(1.25);
+}
+#r-restart {
+  position: fixed;
+  right: calc(14px + env(safe-area-inset-right));
+  top: calc(52px + env(safe-area-inset-top));
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 0;
+  background: #0005;
+  color: #fff;
+  font-size: 20px;
+}
+#r-spbar {
+  position: absolute;
+  top: 57px;
+  left: 16px;
+  width: 96px;
+  height: 4px;
+  border-radius: 3px;
+  background: #0005;
+}
+#r-spbar::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  height: 8px;
+  border-radius: 3px;
+  background: #7fd16a55;
+  border: 1px solid #7fd16a;
+  box-sizing: border-box;
+  left: 30%;
+  width: 30%;
+}
+#r-spbar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: #fff;
+}
