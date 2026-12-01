@@ -252,6 +252,7 @@
 #lobby-mode button[aria-checked='true'],
 #lobby-level button[aria-checked='true'] {
   color: #3a2410;
+  --ic-gold: currentColor;
   background: #ffd35a;
   border-color: #ffd35a;
 }

@@ -12,7 +12,7 @@ import { MODE_IDS, lobbyModes } from '../../app/modes/registry';
 import { hasLocalBuilderLevel } from '../../content/builder/store';
 import { ORIENT_LABEL, ORIENT_PREFS } from './orientation';
 import type { OrientationControl } from './orientation';
-import { icon, iconSprite, tierIcon } from './lobbyIcons';
+import { icon, iconSprite, levelIcon, tierIcon } from './lobbyIcons';
 
 // Lobby / start page (T273). DOM + inline SVG icons; the backdrop is one small webp per orientation.
 // The game is created by the caller on the first PLAY, so nothing ticks
@@ -161,7 +161,7 @@ export function createLobby(root: HTMLElement, h: LobbyHandlers): Lobby {
     levelEl.innerHTML = lobbyLevels(levels)
       .map(
         (l) =>
-          `<button type="button" role="radio" data-level="${l.id}" aria-label="${l.label}">${icon('level')}<span>${l.label}</span></button>`,
+          `<button type="button" role="radio" data-level="${l.id}" aria-label="${l.label}">${icon(levelIcon(l.id, l.builder))}<span>${l.label}</span></button>`,
       )
       .join('');
     for (const b of levelEl.querySelectorAll<HTMLButtonElement>('button')) {
