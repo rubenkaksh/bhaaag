@@ -11,7 +11,9 @@ import type { LevelEntry, Selection } from '../../app/modes/levels';
 import { MODE_IDS, lobbyModes } from '../../app/modes/registry';
 import { hasLocalBuilderLevel } from '../../content/builder/store';
 import { ORIENT_LABEL, ORIENT_PREFS } from './orientation';
-import type { OrientationControl } from './orientation';
+import type { OrientationControl, OrientPref } from './orientation';
+import { icon, levelIcon, modeIcon } from './lobbyIcons';
+import type { IconName } from './lobbyIcons';
 
 // Lobby / start page (T273). DOM + inline SVG only: no images, no network.
 // The game is created by the caller on the first PLAY, so nothing ticks
@@ -50,6 +52,91 @@ const ART = `<svg id="lobby-art" viewBox="0 0 160 90" preserveAspectRatio="xMidY
 </g>
 </svg>`;
 
+// One radio pill: icon + text; aria-label keeps the name for screen readers (the svg is aria-hidden).
+function opt(attrs: string, label: string, ic: IconName): string {
+  return `<button type="button" role="radio" ${attrs} aria-label="${label}">${icon(ic)}<span>${label}</span></button>`;
+}
+
+const GFX_ICON: Record<GraphicsTier, IconName> = {
+  low: 'gfx-low', // label: Low, one bar lit
+  medium: 'gfx-medium', // label: Medium, two bars lit
+  high: 'gfx-high', // label: High, three bars lit
+};
+const ORIENT_ICON: Record<OrientPref, IconName> = {
+  auto: 'or-auto', // label: Auto, phone with turn arrows
+  landscape: 'or-landscape', // label: Landscape, phone on its side
+  portrait: 'or-portrait', // label: Portrait, upright phone
+};
+
+// Control hints: each one shows the actual key or touch gesture.
+const HINTS: { cls: string; label: string; title: string; html: string; icon: IconName }[] = [
+  {
+    cls: 'desk',
+    label: 'Move: W A S D',
+    title: 'Move',
+    html: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>',
+    icon: 'key-move',
+  },
+  {
+    cls: 'desk',
+    label: 'Hook: E or click',
+    title: 'Hook',
+    html: '<kbd>E</kbd> or click',
+    icon: 'key-hook',
+  },
+  {
+    cls: 'desk',
+    label: 'Brake: hold R',
+    title: 'Brake',
+    html: 'hold <kbd>R</kbd>',
+    icon: 'key-brake',
+  },
+  {
+    cls: 'desk',
+    label: 'Climb: hold F at a ledge',
+    title: 'Climb',
+    html: 'hold <kbd>F</kbd> at a ledge',
+    icon: 'key-climb',
+  },
+  { cls: 'desk', label: 'Jump: Space', title: 'Jump', html: '<kbd>Space</kbd>', icon: 'key-jump' },
+  { cls: 'desk', label: 'Menu: Esc', title: 'Menu', html: '<kbd>Esc</kbd>', icon: 'key-menu' },
+  {
+    cls: 'touch-only',
+    label: 'Move: left thumb',
+    title: 'Move',
+    html: 'left thumb',
+    icon: 'touch-move',
+  },
+  {
+    cls: 'touch-only',
+    label: 'Aim: tap an anchor',
+    title: 'Aim',
+    html: 'tap an anchor',
+    icon: 'touch-aim',
+  },
+  {
+    cls: 'touch-only',
+    label: 'Jump: big button, double tap = Hook',
+    title: 'JUMP',
+    html: 'big button, double tap = Hook',
+    icon: 'touch-jump',
+  },
+  {
+    cls: 'touch-only',
+    label: 'Brake or climb: hold the button',
+    title: 'BRAKE / CLIMB',
+    html: 'hold the button',
+    icon: 'touch-hold',
+  },
+  {
+    cls: 'hint',
+    label: 'Portrait or landscape, both work',
+    title: '',
+    html: 'Portrait or landscape, both work',
+    icon: 'hint-rotate',
+  },
+];
+
 export type LobbyHandlers = {
   onPlay: (sel: Selection) => void;
   onMenu: () => void;
@@ -74,34 +161,24 @@ export function createLobby(root: HTMLElement, h: LobbyHandlers): Lobby {
     '<div class="mid">' +
     '<div id="lobby-mode" role="radiogroup" aria-label="Game mode">' +
     lobbyModes()
-      .map((m) => `<button type="button" role="radio" data-mode="${m.id}">${m.label}</button>`)
+      .map((m) => opt(`data-mode="${m.id}"`, m.label, modeIcon(m.id)))
       .join('') +
     '</div>' +
     '<div id="lobby-level" role="radiogroup" aria-label="Classic level"></div>' +
     '<button id="lobby-play" type="button">PLAY</button><p id="lobby-best"></p><p id="lobby-notice" role="alert" hidden></p>' +
     '<div id="lobby-gfx" role="radiogroup" aria-label="Graphics quality"><span class="lbl">Graphics</span>' +
-    GRAPHICS_TIERS.map(
-      (t) =>
-        `<button type="button" role="radio" data-tier="${t}" title="${TIER_INFO[t].desc}">${TIER_INFO[t].label}</button>`,
+    GRAPHICS_TIERS.map((t) =>
+      opt(`data-tier="${t}" title="${TIER_INFO[t].desc}"`, TIER_INFO[t].label, GFX_ICON[t]),
     ).join('') +
     '</div><p id="lobby-gfx-desc"></p>' +
     '<div id="lobby-orient" role="radiogroup" aria-label="Screen orientation"><span class="lbl">Screen</span>' +
-    ORIENT_PREFS.map(
-      (o) => `<button type="button" role="radio" data-orient="${o}">${ORIENT_LABEL[o]}</button>`,
-    ).join('') +
+    ORIENT_PREFS.map((o) => opt(`data-orient="${o}"`, ORIENT_LABEL[o], ORIENT_ICON[o])).join('') +
     '</div></div>' +
     '<div class="how">' +
-    '<div class="desk"><b>Move</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>' +
-    '<div class="desk"><b>Hook</b> <kbd>E</kbd> or click</div>' +
-    '<div class="desk"><b>Brake</b> hold <kbd>R</kbd></div>' +
-    '<div class="desk"><b>Climb</b> hold <kbd>F</kbd> at a ledge</div>' +
-    '<div class="desk"><b>Jump</b> <kbd>Space</kbd></div>' +
-    '<div class="desk"><b>Menu</b> <kbd>Esc</kbd></div>' +
-    '<div class="touch-only"><b>Move</b> left thumb</div>' +
-    '<div class="touch-only"><b>Aim</b> tap an anchor</div>' +
-    '<div class="touch-only"><b>JUMP</b> big button, double tap = Hook</div>' +
-    '<div class="touch-only"><b>BRAKE / CLIMB</b> hold the button</div>' +
-    '<div class="hint">Portrait or landscape, both work</div>' +
+    HINTS.map(
+      (x) =>
+        `<div class="${x.cls}" role="group" aria-label="${x.label}">${icon(x.icon)}<span>${x.title === '' ? '' : `<b>${x.title}</b> `}${x.html}</span></div>`,
+    ).join('') +
     '</div>';
   root.appendChild(lobby);
 
@@ -169,7 +246,7 @@ export function createLobby(root: HTMLElement, h: LobbyHandlers): Lobby {
   function renderLevels(): void {
     levels = classicLevels(hasLocalBuilderLevel());
     levelEl.innerHTML = levels
-      .map((l) => `<button type="button" role="radio" data-level="${l.id}">${l.label}</button>`)
+      .map((l) => opt(`data-level="${l.id}"`, l.label, levelIcon(l.id, l.builder)))
       .join('');
     for (const b of levelEl.querySelectorAll<HTMLButtonElement>('button')) {
       b.addEventListener('click', () => {

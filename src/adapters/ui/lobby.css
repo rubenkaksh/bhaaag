@@ -340,3 +340,97 @@
     min-height: 44px;
   }
 }
+
+/* Lobby icons (T391, owner rule 2026-11-25): every option and hint carries an inline SVG icon next to its text.
+   Main stroke = currentColor (cream on the dark pill, dark brown on the checked gold pill); .g gold = interactive,
+   .t terracotta = danger, .c cream = safe; .f = filled; .dim = unlit graphics bar. */
+#lobby .ico {
+  width: 1.3em;
+  height: 1.3em;
+  min-width: 20px;
+  min-height: 20px;
+  max-width: 28px;
+  max-height: 28px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  --ic-gold: #f2b53a;
+  --ic-cream: #f4e9d2;
+  --ic-terra: #c4552d;
+}
+#lobby .ico .g {
+  stroke: var(--ic-gold);
+}
+#lobby .ico .c {
+  stroke: var(--ic-cream);
+}
+#lobby .ico .t {
+  stroke: var(--ic-terra);
+}
+#lobby .ico .f {
+  fill: currentColor;
+}
+#lobby .ico .g.f {
+  fill: var(--ic-gold);
+}
+#lobby .ico .t.f {
+  fill: var(--ic-terra);
+}
+#lobby .ico .dim {
+  stroke: var(--ic-cream);
+  opacity: 0.35;
+}
+/* On the checked gold pill, gold and cream accents switch to dark tones so they stay visible. */
+#lobby [aria-checked='true'] .ico {
+  --ic-gold: #7a3f1c;
+  --ic-cream: #3a2410;
+}
+#lobby-gfx button,
+#lobby-orient button,
+#lobby-mode button,
+#lobby-level button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+}
+#lobby .how > div {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+@media (pointer: coarse) {
+  #lobby .how .touch-only,
+  #lobby .how .hint {
+    display: flex;
+  }
+}
+#lobby .how .hint {
+  justify-content: center;
+}
+/* Portrait: with icons, "GRAPHICS Low Medium High" no longer fits 390px, so the row label takes its own line
+   and the three pills share the next one (siblings stay one row, same height). */
+@media (orientation: portrait) {
+  #lobby-gfx,
+  #lobby-orient {
+    border-radius: 22px;
+    padding: 0.35em 0.6em 0.5em;
+  }
+  #lobby-gfx .lbl,
+  #lobby-orient .lbl {
+    flex-basis: 100%;
+    font-size: 0.85em;
+  }
+  #lobby-gfx,
+  #lobby-orient {
+    gap: 0.3em;
+  }
+  #lobby-gfx button,
+  #lobby-orient button {
+    padding: 0.2em 0.6em;
+    gap: 0.3em;
+  }
+}
