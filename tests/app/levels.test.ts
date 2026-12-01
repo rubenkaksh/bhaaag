@@ -6,6 +6,7 @@ import {
   SHOW_LEGACY_LEVELS,
   classicLevels,
   legacyLevel,
+  lobbyLevels,
   loadSelection,
   playKey,
   saveSelection,
@@ -29,6 +30,16 @@ describe('SHOW_LEGACY_LEVELS flag (T340)', () => {
     expect(classicLevels(true).map((l) => l.id)).toEqual(['nagarkot-home', 'hay-run']);
     expect(classicLevels(false, false).map((l) => l.id)).toEqual(['nagarkot-home', 'hay-run']);
     expect(classicLevels(false, true).filter((l) => l.id === 'hay-run')).toHaveLength(1);
+  });
+  it('Hay Run is hidden from the lobby but its URL still resolves (D2, 2026-11-30)', () => {
+    const off = classicLevels(false, false);
+    expect(lobbyLevels(off).map((l) => l.id)).toEqual(['nagarkot-home']);
+    expect(loadSelection(q('level=hay-run'), off, memStore()).level).toBe('hay-run');
+    expect(loadSelection(q('mode=g:hay-run'), off, memStore()).level).toBe('hay-run');
+    expect(playKey({ mode: 'classic', level: 'hay-run' }, off)).toBe('g:hay-run');
+    expect(loadSelection(q(''), off, memStore({ [LEVEL_KEY]: 'hay-run' })).level).toBe(
+      'nagarkot-home',
+    );
   });
   it('flag on: home first, legacy and builder levels back', () => {
     const ids = classicLevels(true, true).map((l) => l.id);

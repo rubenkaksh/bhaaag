@@ -159,15 +159,50 @@ function play(sel: Selection): void {
     return;
   }
   const lazy =
+    key === 'chase' ||
     key === 'village' ||
     key === 'home' ||
     key === 'strategy' ||
     isGraphMode(key) ||
     playable().find((l) => l.id === sel.level)?.builder !== undefined;
   if (!lazy) {
-    lobby.setBusy(null);
-    try {
-      game = startGame(
+    // Paint the loading screen (with the control hints) before the synchronous start blocks the thread.
+    if (starting) return;
+    starting = true;
+    lobby.setBusy('LOADING…');
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        starting = false;
+        try {
+          game = startGame(
+            canvas,
+            document.body,
+            key,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            board,
+          );
+          runningId = id;
+          lobby.setBusy(null);
+          lobby.hide();
+        } catch (e) {
+          startFailed(e);
+        }
+      }),
+    );
+    return;
+  }
+  // Dragon Chase, Cloud Village, graph levels and builder levels: fetch their code and data on demand (kept out of the initial chunk).
+  if (starting) return;
+  starting = true;
+  lobby.setBusy('LOADING…');
+  const prepare = async (): Promise<GameHandle> => {
+    if (key === 'chase') {
+      const { DragonSpriteView } = await import('../adapters/render/chase/dragonSpriteView');
+      return startGame(
         canvas,
         document.body,
         key,
@@ -177,19 +212,9 @@ function play(sel: Selection): void {
         undefined,
         undefined,
         board,
+        DragonSpriteView,
       );
-      runningId = id;
-      lobby.hide();
-    } catch (e) {
-      startFailed(e);
     }
-    return;
-  }
-  // Cloud Village, graph levels and builder levels: fetch their code and data on demand (kept out of the initial chunk).
-  if (starting) return;
-  starting = true;
-  lobby.setBusy('LOADING…');
-  const prepare = async (): Promise<GameHandle> => {
     if (key === 'village') {
       const { village } = await import('./villageAssets');
       return startGame(

@@ -6,49 +6,37 @@ import {
   saveGraphicsTier,
 } from '../render/graphicsTier';
 import type { GraphicsTier } from '../render/graphicsTier';
-import { classicLevels, loadSelection, saveSelection } from '../../app/modes/levels';
+import { classicLevels, loadSelection, lobbyLevels, saveSelection } from '../../app/modes/levels';
 import type { LevelEntry, Selection } from '../../app/modes/levels';
 import { MODE_IDS, lobbyModes } from '../../app/modes/registry';
 import { hasLocalBuilderLevel } from '../../content/builder/store';
 import { ORIENT_LABEL, ORIENT_PREFS } from './orientation';
 import type { OrientationControl } from './orientation';
+import { icon, iconSprite, levelIcon, tierIcon } from './lobbyIcons';
 
-// Lobby / start page (T273). DOM + inline SVG only: no images, no network.
+// Lobby / start page (T273). DOM + inline SVG icons; the backdrop is one small webp per orientation.
 // The game is created by the caller on the first PLAY, so nothing ticks
 // behind the lobby; Esc or the MENU button comes back here.
 
-const ART = `<svg id="lobby-art" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-<defs>
-<linearGradient id="lb-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a5c"/><stop offset="0.38" stop-color="#a8443f"/><stop offset="0.7" stop-color="#ee9a4a"/><stop offset="1" stop-color="#ffe3a8"/></linearGradient>
-<radialGradient id="lb-sun" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff6e4"/><stop offset="0.4" stop-color="#ffd35a"/><stop offset="1" stop-color="#ffd35a" stop-opacity="0"/></radialGradient>
-</defs>
-<rect width="160" height="90" fill="url(#lb-sky)"/>
-<circle cx="116" cy="50" r="26" fill="url(#lb-sun)"/>
-<circle cx="116" cy="50" r="6" fill="#fff6e4"/>
-<path d="M0 58 L18 44 L34 54 L56 38 L80 52 L104 42 L130 54 L148 44 L160 52 L160 90 L0 90Z" fill="#7a3f5c"/>
-<path d="M0 66 L22 54 L46 64 L72 50 L100 62 L128 52 L160 64 L160 90 L0 90Z" fill="#5b2b53"/>
-<path d="M0 90 L0 70 Q30 64 60 70 T120 66 T160 72 L160 90Z" fill="#3a1d44"/>
-<g id="lb-roofs">
-<g transform="translate(10 62)"><rect x="1" y="6" width="22" height="22" fill="#6e2c3a"/><path d="M-3 6 L26 6 L21 0 L2 0Z" fill="#c4553a"/><path d="M1 0 L24 0 L19 -5 L5 -5Z" fill="#a8443f"/><path d="M5 -5 L19 -5 L12 -11Z" fill="#c4553a"/><rect x="11" y="-14" width="2" height="4" fill="#ffd35a"/></g>
-<g transform="translate(40 68)"><rect x="1" y="5" width="18" height="22" fill="#7a3340"/><path d="M-3 5 L23 5 L18 0 L2 0Z" fill="#d1633f"/><path d="M2 0 L18 0 L10 -6Z" fill="#a8443f"/><rect x="9" y="-9" width="2" height="3" fill="#ffd35a"/></g>
-<g transform="translate(66 72)"><rect x="0" y="4" width="26" height="20" fill="#6e2c3a"/><path d="M-4 4 L30 4 L24 -1 L2 -1Z" fill="#c4553a"/><path d="M3 -1 L23 -1 L18 -6 L8 -6Z" fill="#a8443f"/><path d="M8 -6 L18 -6 L13 -11Z" fill="#d1633f"/><rect x="12" y="-14" width="2" height="4" fill="#ffd35a"/></g>
-<g transform="translate(104 70)"><rect x="1" y="6" width="22" height="22" fill="#7a3340"/><path d="M-3 6 L27 6 L21 0 L3 0Z" fill="#d1633f"/><path d="M4 0 L20 0 L12 -7Z" fill="#a8443f"/><rect x="11" y="-10" width="2" height="4" fill="#ffd35a"/></g>
-<g transform="translate(134 66)"><rect x="1" y="6" width="20" height="26" fill="#6e2c3a"/><path d="M-3 6 L25 6 L20 0 L2 0Z" fill="#c4553a"/><path d="M3 0 L19 0 L13 -6 L9 -6Z" fill="#a8443f"/><path d="M8 -6 L14 -6 L11 -11Z" fill="#d1633f"/><rect x="10" y="-14" width="2" height="4" fill="#ffd35a"/></g>
-</g>
-<path d="M0 82 Q40 76 80 82 T160 80 L160 90 L0 90Z" fill="#2a1430"/>
-<path d="M-2 16 L162 52" stroke="#ffd35a" stroke-width="0.7" fill="none"/>
-<path d="M-2 16 L162 52" stroke="#fff6e4" stroke-width="0.2" fill="none" opacity="0.7"/>
-<g transform="translate(34 23.6) rotate(12.4) scale(1.55)">
-<rect x="-3" y="-1.2" width="6" height="2.4" rx="1" fill="#ffd35a"/>
-<path d="M-1.5 0 L-3 7 M1.5 0 L3 7" stroke="#2a2e35" stroke-width="0.8" stroke-linecap="round"/>
-<ellipse cx="0" cy="12" rx="3.4" ry="5.2" fill="#3a3f48"/>
-<circle cx="0" cy="5.6" r="2.4" fill="#3a3f48"/>
-<path d="M-2.8 8.2 Q0 9.6 2.8 8.2 L2.8 9.6 Q0 11 -2.8 9.6Z" fill="#5fb5ad"/>
-<path d="M2.6 8.8 Q9 8 12 11 Q8 11 3 10.4Z" fill="#5fb5ad"/>
-<path d="M-1.6 16 L-4 22 M1.6 16 L4.5 21" stroke="#2a2e35" stroke-width="1.5" stroke-linecap="round"/>
-<path d="M-3 10 L-1.8 3 M3 10 L1.8 3" stroke="#3a3f48" stroke-width="1.2" stroke-linecap="round"/>
-</g>
-</svg>`;
+// Backdrop: a painted plate (CSS background, lobby.css) over a sunset gradient while it loads.
+const ART = '<div id="lobby-art" aria-hidden="true"></div>';
+
+/** Controls, as icons (owner 2026-11-25: jump and move are icons, the aim hint is gone). Shown on the loading screen. */
+const row = (cls: string, ic: string, name: string, how: string): string =>
+  `<div class="${cls}">${icon(ic)}<b>${name}</b> <span>${how}</span></div>`;
+const HINTS =
+  '<div class="how">' +
+  row('desk', 'move', 'Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>') +
+  row('desk', 'jump', 'Jump', '<kbd>Space</kbd>') +
+  row('desk', 'hook', 'Hook', '<kbd>E</kbd> or click') +
+  row('desk', 'brake', 'Brake', 'hold <kbd>R</kbd>') +
+  row('desk', 'climb', 'Climb', 'hold <kbd>F</kbd> at a ledge') +
+  row('desk', 'menu', 'Menu', '<kbd>Esc</kbd>') +
+  row('touch-only', 'move', 'Move', 'left thumb') +
+  row('touch-only', 'jump', 'Jump', 'big button') +
+  row('touch-only', 'hook', 'Hook', 'double tap JUMP') +
+  row('touch-only', 'brake', 'Brake / Climb', 'hold the button') +
+  '</div>';
 
 export type LobbyHandlers = {
   onPlay: (sel: Selection) => void;
@@ -74,36 +62,38 @@ export function createLobby(root: HTMLElement, h: LobbyHandlers): Lobby {
     '<div class="mid">' +
     '<div id="lobby-mode" role="radiogroup" aria-label="Game mode">' +
     lobbyModes()
-      .map((m) => `<button type="button" role="radio" data-mode="${m.id}">${m.label}</button>`)
+      .map(
+        (m) =>
+          `<button type="button" role="radio" data-mode="${m.id}" aria-label="${m.label}">${icon(m.id, 'ic-mode')}<span>${m.label}</span></button>`,
+      )
       .join('') +
     '</div>' +
     '<div id="lobby-level" role="radiogroup" aria-label="Classic level"></div>' +
     '<button id="lobby-play" type="button">PLAY</button><p id="lobby-best"></p><p id="lobby-notice" role="alert" hidden></p>' +
     '<div id="lobby-gfx" role="radiogroup" aria-label="Graphics quality"><span class="lbl">Graphics</span>' +
     GRAPHICS_TIERS.map(
-      (t) =>
-        `<button type="button" role="radio" data-tier="${t}" title="${TIER_INFO[t].desc}">${TIER_INFO[t].label}</button>`,
+      (t, i) =>
+        `<button type="button" role="radio" data-tier="${t}" title="${TIER_INFO[t].desc}" aria-label="${TIER_INFO[t].label} graphics">${tierIcon(i + 1)}<span>${TIER_INFO[t].label}</span></button>`,
     ).join('') +
     '</div><p id="lobby-gfx-desc"></p>' +
     '<div id="lobby-orient" role="radiogroup" aria-label="Screen orientation"><span class="lbl">Screen</span>' +
     ORIENT_PREFS.map(
-      (o) => `<button type="button" role="radio" data-orient="${o}">${ORIENT_LABEL[o]}</button>`,
+      (o) =>
+        `<button type="button" role="radio" data-orient="${o}" aria-label="${ORIENT_LABEL[o]}">${icon(o)}<span>${ORIENT_LABEL[o]}</span></button>`,
     ).join('') +
-    '</div></div>' +
-    '<div class="how">' +
-    '<div class="desk"><b>Move</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>' +
-    '<div class="desk"><b>Hook</b> <kbd>E</kbd> or click</div>' +
-    '<div class="desk"><b>Brake</b> hold <kbd>R</kbd></div>' +
-    '<div class="desk"><b>Climb</b> hold <kbd>F</kbd> at a ledge</div>' +
-    '<div class="desk"><b>Jump</b> <kbd>Space</kbd></div>' +
-    '<div class="desk"><b>Menu</b> <kbd>Esc</kbd></div>' +
-    '<div class="touch-only"><b>Move</b> left thumb</div>' +
-    '<div class="touch-only"><b>Aim</b> tap an anchor</div>' +
-    '<div class="touch-only"><b>JUMP</b> big button, double tap = Hook</div>' +
-    '<div class="touch-only"><b>BRAKE / CLIMB</b> hold the button</div>' +
-    '<div class="hint">Portrait or landscape, both work</div>' +
-    '</div>';
+    '</div></div>';
+  root.insertAdjacentHTML('beforeend', iconSprite());
   root.appendChild(lobby);
+
+  // Loading screen (owner 2026-11-25): after PLAY the control hints show here, not in the lobby.
+  // Plain sunset gradient for now; the final background waits for the owner's reference art.
+  const loading = document.createElement('div');
+  loading.id = 'loading';
+  loading.className = 'off';
+  loading.setAttribute('role', 'status');
+  loading.innerHTML = '<p class="ld-label"></p><div class="ld-bar"><i></i></div>' + HINTS;
+  root.appendChild(loading);
+  const loadingLabel = loading.querySelector<HTMLElement>('.ld-label');
 
   const playQ = lobby.querySelector<HTMLButtonElement>('#lobby-play');
   const bestQ = lobby.querySelector<HTMLElement>('#lobby-best');
@@ -168,8 +158,11 @@ export function createLobby(root: HTMLElement, h: LobbyHandlers): Lobby {
   );
   function renderLevels(): void {
     levels = classicLevels(hasLocalBuilderLevel());
-    levelEl.innerHTML = levels
-      .map((l) => `<button type="button" role="radio" data-level="${l.id}">${l.label}</button>`)
+    levelEl.innerHTML = lobbyLevels(levels)
+      .map(
+        (l) =>
+          `<button type="button" role="radio" data-level="${l.id}" aria-label="${l.label}">${icon(levelIcon(l.id, l.builder))}<span>${l.label}</span></button>`,
+      )
       .join('');
     for (const b of levelEl.querySelectorAll<HTMLButtonElement>('button')) {
       b.addEventListener('click', () => {
@@ -239,9 +232,12 @@ export function createLobby(root: HTMLElement, h: LobbyHandlers): Lobby {
     if (label !== null) {
       playBtn.disabled = true;
       playBtn.textContent = label;
+      if (loadingLabel !== null) loadingLabel.textContent = label;
+      loading.classList.remove('off');
     } else {
       playBtn.disabled = false;
       playBtn.textContent = started ? 'RESUME' : 'PLAY';
+      loading.classList.add('off');
     }
   }
   function notice(text: string | null): void {

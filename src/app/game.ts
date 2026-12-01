@@ -84,7 +84,7 @@ import { routeIndexFor } from '../core/chase/chaseWorld';
 import { cloudCoverFor } from '../core/chase/dragon';
 import { GRADE as HILL_GRADE, hillY } from '../core/chase/rows';
 import { ChaseRowsView } from '../adapters/render/chase/chaseRowsView';
-import { DragonSpriteView } from '../adapters/render/chase/dragonSpriteView';
+import type { DragonSpriteView } from '../adapters/render/chase/dragonSpriteView';
 import { EndlessGround } from '../adapters/render/chase/endlessGround';
 import { ChaseHud } from '../adapters/ui/chaseHud';
 import { RopeView } from './ropeView';
@@ -217,6 +217,8 @@ export function startGame(
   home?: HomeBundle,
   /** Classic only: the lobby level id whose online board this run posts to; undefined = no online board. */
   boardLevel?: string,
+  /** Dragon Chase only: the dragon view from its lazy chunk (dragonSpriteView.ts), kept out of the initial chunk. */
+  dragon?: typeof DragonSpriteView,
 ): GameHandle {
   const cfg = resolveCfg(mode);
   let camCfg = cfg.camera;
@@ -308,7 +310,8 @@ export function startGame(
   const treesFor = (t: string): number => (t === 'low' ? 8 : t === 'medium' ? 16 : 26);
   let viewTier = gs.getTier();
   let ground = isChase ? new EndlessGround(treesFor(viewTier)) : null;
-  const dragonView = isChase ? new DragonSpriteView(viewTier) : null;
+  if (isChase && dragon === undefined) throw new Error('Dragon Chase needs the dragon view chunk');
+  const dragonView = isChase && dragon !== undefined ? new dragon(viewTier) : null;
   if (village !== undefined && isVillage) {
     gs.scene.add(village.buildCloudSea(viewTier));
     const banks = village.buildCloudBanks(world.solids, world.style);
