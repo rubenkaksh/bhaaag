@@ -18,7 +18,8 @@
 // Each frame the driver joint rotations are copied (spine split in thirds, head in halves), the
 // arms get a rest offset (A-pose sleeve -> hanging) plus a two-bone aim at the driver hand target
 // (absolute on the rope, proportional otherwise), and the pelvis follows the driver hips offset.
-// Loaded lazily by HeroView on Medium and High only; this module and GLTFLoader are their own chunk.
+// Loaded lazily by HeroView on Medium and High only; this module and glbReader.ts are their own chunk
+// (three's GLTFLoader is not used: it grew the initial chunk by 6.1 KB gz, see glbReader.ts).
 import {
   Bone,
   BufferGeometry,
@@ -33,7 +34,7 @@ import {
   Vector3,
 } from 'three';
 import type { BufferAttribute, Material, Object3D } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadGlb } from './glbReader';
 import { HERO_FOREARM, HERO_HIP_H, HERO_UPPER_ARM } from './heroPose';
 import type { HeroRig } from './heroRig';
 import { armCoord, armWeights, liftToReach, restAlign, solveElbow, swingTo, toLocal } from './heroRetarget';
@@ -78,7 +79,7 @@ const PROXY_SOURCE = [
   'lowerlegr',
 ];
 
-// Source bone classes (by normalised name prefix; GLTFLoader strips the '.' in 'UpperArm.L').
+// Source bone classes (by normalised name prefix; norm() strips the '.' in 'UpperArm.L').
 const C_BODY = 0;
 const C_SHOULDER = 1;
 const C_UPPER_ARM = 2;
@@ -447,8 +448,7 @@ export class HeroModel {
 
 /** Loads public/models/hero.glb and parents the re-skinned model to rig.body (hidden until HeroView shows it). */
 export async function loadHeroModel(rig: HeroRig, url = HERO_MODEL_URL): Promise<HeroModel> {
-  const gltf = await new GLTFLoader().loadAsync(url);
-  const model = new HeroModel(gltf.scene);
+  const model = new HeroModel(await loadGlb(url));
   rig.body.add(model.root);
   return model;
 }
