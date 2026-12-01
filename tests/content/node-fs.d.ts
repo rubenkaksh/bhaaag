@@ -4,3 +4,6 @@ declare module 'node:fs' {
   export function readdirSync(path: string): string[];
   export function statSync(path: string): { size: number };
 }
+declare module 'node:fs' {
+  export function readFileSync(path: URL | string): Uint8Array;
+}
