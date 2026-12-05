@@ -4,17 +4,17 @@
 
 ## Platform
 
-Web (three.js, Vite). Landscape and portrait on phones; desktop (pointer lock + WASD) and touch from day one. Hosting: GitHub Pages, https://rubenkaksh.github.io/bhaaag/ (branch gh-pages, base /bhaaag/; owner 2026-11-17).
+Web (three.js, Vite). Landscape and portrait on phones; desktop (pointer lock + WASD) and touch from day one. Hosting: GitHub Pages, https://rubenkaksh.github.io/bhaaag/ (branch gh-pages, base /bhaaag/; owner 2026-11-17). Online features (Classic leaderboard, friends) call Supabase REST with plain fetch, no SDK, and keep static hosting (amendment 2026-11-17b; `src/app/online/index.ts`). Google/Facebook login is planned, not built; the SDK is expected to arrive with it. Without Supabase config the game runs purely local.
 
 ## Users
 
-UNCONFIRMED: owner to fill. (Repo only implies phone and desktop browser players of a short Miniclip-style game: "open the link, play".)
+Confirmed by the owner 2026-11-30: phone players who get the link from someone they know (DM, WhatsApp, Instagram story) and play in the browser, "open the link, play". Desktop browser players are supported but are not the target.
 
 ## Product Purpose
 
 Bhaaag is a third-person, single-player web game: fire a zipline hook at marked anchors and slide house to house down a Newari-themed Kathmandu hillside at golden hour. Bad landings kill, restart is instant (`docs/lean-scope.md`). Per the lean scope, one hand-tuned rooftop descent (L1) playable in under 2 minutes, light on load and on the phone (JS bundle under ~600 KB gzipped).
 
-Success: PROPOSED (inferred from `docs/lean-scope.md` Goal and Budget sections): a first-time player opens the link, plays the L1 descent in under 2 minutes per run and retries instantly after dying, with the JS bundle under ~600 KB gzipped; owner to confirm.
+Success: CONFIRMED by the owner 2026-11-30 as the week-49 stranger test in `docs/plans/week49-release-plan.md` section 2 (at least 4 of 5 strangers finish, median run under 2 minutes, retry under 1 s, nobody stuck). Original proposed wording, inferred from `docs/lean-scope.md` Goal and Budget sections): a first-time player opens the link, plays the L1 descent in under 2 minutes per run and retries instantly after dying, with the JS bundle under ~600 KB gzipped; owner to confirm.
 
 Amendment 2026-11-10b (strategy pivot, `docs/lean-scope.md` Amendment 2026-11-10b; accepted by the owner on 2026-11-11):
 
@@ -79,3 +79,10 @@ Amendment 2026-11-17f (owner decisions 2026-11-17e, replaces the 17b wording "sp
 - Budget: initial chunk frozen at the T333 baseline (264,521 B gz, one file) until T345 lazy-loads hidden modes to <= 215 KB gz.
 
 Amendment 2026-11-17g (owner decision, supersedes the 215 KB and 264,521 B figures in 17f): initial chunk budget is <= 255 KB gz (255,000 B, measured as the sum of gzip of each JS file index.html loads). T345 (graph levels and builder compile lazy) already brought it to 252,890 B. Total bundle limit (~600 KB gz) unchanged. Remaining headroom is about 1.5 KB, so T336b/c, T337, T340 must not grow it, or must lazy-load what they add.
+
+Amendment 2026-11-30 (owner decisions on the week-49 plan; supersedes the conflicting lines above):
+- Users and the success test are confirmed (see Users and Success).
+- Initial chunk cap raised to 260,000 B gz (same measure as 17g), frozen there.
+- GLB hero model is allowed: the owner wants the GLB hero (`claude/hero-look-models-d9a864`). This lifts the "no GLB hero model" non-goal for the hero only; the GLB level-asset pipeline stays out. The hero must fit the 260,000 B cap (lazy-load the GLB code if needed) and the tier texture caps.
+- Hay Run is hidden from the lobby. The owner will build a new main Classic level with the level builder to replace the current main level (Nagarkot Home).
+- Lobby revamp per the gamified-lobby rule (2026-11-25): icons for every option, jump and move hints as icons, the aim hint removed, and a loading screen after PLAY that carries the hints.
