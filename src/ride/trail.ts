@@ -17,6 +17,22 @@ export const SURFACE_DRAG: Record<Surface, number> = {
   mud: 2.4,
   grass: 2.2,
 };
+/** Tyre stiffness (1/s): how fast grip pulls slip back while the budget allows. Low = the bike drifts in bends. */
+export const TYRE_RELAX: Record<Surface, number> = {
+  dirt: 9,
+  gravel: 3.6,
+  rock: 6,
+  mud: 2.6,
+  grass: 3,
+};
+/** Sideways kicks (m/s^2 at 10 m/s) from loose stones and slate edges: the twitch in the bars. */
+export const SURFACE_KICK: Record<Surface, number> = {
+  dirt: 0.4,
+  gravel: 1.6,
+  rock: 2.6,
+  mud: 1,
+  grass: 1.2,
+};
 /** Bump amplitude (m) a surface shakes the bike by. */
 export const SURFACE_BUMP: Record<Surface, number> = {
   dirt: 0.015,

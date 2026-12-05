@@ -1,5 +1,14 @@
 import { RIDE } from './tuning';
-import { GRIP, SURFACE_DRAG, locate, type Surface, type Trail } from './trail';
+import {
+  GRIP,
+  SURFACE_DRAG,
+  SURFACE_KICK,
+  TYRE_RELAX,
+  hash2,
+  locate,
+  type Surface,
+  type Trail,
+} from './trail';
 
 export interface RideInput {
   /** 0..1 */
@@ -8,7 +17,11 @@ export interface RideInput {
   brake: number;
   /** -1 (left) .. 1 (right) */
   steer: number;
+  /** Stand on the pegs (held). */
+  stand?: boolean;
 }
+
+export type CrashCause = 'none' | 'slip' | 'tipped' | 'wobble' | 'edge';
 
 export type RideStatus = 'riding' | 'crashed' | 'fell' | 'finished';
 
@@ -32,6 +45,19 @@ export interface BikeState {
   slipHold: number;
   time: number;
   status: RideStatus;
+  /** Roll (rad, + = leaning right, toward the cliff) and its rate (rad/s). */
+  lean: number;
+  leanRate: number;
+  /** Lean the current turn asks for (rad), for the balance gauge. */
+  leanReq: number;
+  /** 0 = seated .. 1 = standing on the pegs. */
+  standBlend: number;
+  /** 0..1 share of the full-lock bar weave, and its phase (rad). */
+  wobble: number;
+  wobblePhase: number;
+  /** Foot down. */
+  dab: boolean;
+  cause: CrashCause;
 }
 
 export function initBike(t: Trail): BikeState {
@@ -49,7 +75,32 @@ export function initBike(t: Trail): BikeState {
     slipHold: 0,
     time: 0,
     status: 'riding',
+    lean: 0,
+    leanRate: 0,
+    leanReq: 0,
+    standBlend: 0,
+    wobble: 0,
+    wobblePhase: 0,
+    dab: false,
+    cause: 'none',
   };
+}
+
+/** A bike on the centreline at arc length s, moving at v m/s. */
+export function placeBike(t: Trail, s: number, v: number): BikeState {
+  const i = Math.max(0, Math.min(t.n - 1, Math.floor(s)));
+  const b = initBike(t);
+  b.s = i;
+  b.x = t.x[i]!;
+  b.z = t.z[i]!;
+  b.yaw = Math.atan2(t.tx[i]!, t.tz[i]!);
+  b.vf = v;
+  return b;
+}
+
+function smoothstep(lo: number, hi: number, v: number): number {
+  const x = clamp((v - lo) / (hi - lo), 0, 1);
+  return x * x * (3 - 2 * x);
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -87,23 +138,69 @@ export function stepBike(s: BikeState, input: RideInput, trail: Trail): BikeStat
   a += RIDE.g * -fix.slope * 0.55;
   s.vf = Math.max(0, s.vf + a * dt);
 
-  // Yaw: steering authority falls with speed; very low speed adds a slow wobble.
-  const authority = RIDE.maxSteerRate / (1 + RIDE.steerSpeedFalloff * s.vf * s.vf * 0.1);
-  const speedFactor = Math.min(1, s.vf / 2.5);
-  const wobble = s.vf < 3 ? RIDE.lowSpeedWobble * Math.sin(s.time * 6) * (1 - s.vf / 3) * 0.2 : 0;
-  let dYaw = (s.bars * authority * speedFactor + wobble) * dt;
+  // Stance: standing needs some speed; below dabSpeed the rider sits (foot down).
+  const v = s.vf;
+  const target = input.stand && v >= RIDE.dabSpeed ? 1 : 0;
+  s.standBlend += clamp(target - s.standBlend, -RIDE.standBlendRate * dt, RIDE.standBlendRate * dt);
+  const sb = s.standBlend;
+  const lerp = (a: number, b: number) => a + (b - a) * sb;
+
+  // Yaw: steering authority falls with speed; a wobble shakes the bars.
+  const authority = RIDE.maxSteerRate / (1 + RIDE.steerSpeedFalloff * v * v * 0.1);
+  const speedFactor = Math.min(1, v / 2.5);
+  const r =
+    s.bars * authority * speedFactor * lerp(1, RIDE.standSteerScale) +
+    s.wobble * RIDE.wobbleYaw * Math.sin(s.wobblePhase);
+  let dYaw = r * dt;
   // Throttle on loose ground lets the rear step out into the slide.
   dYaw -= Math.sign(s.vl) * Math.min(Math.abs(s.vl), 4) * RIDE.kickYaw * throttle * (1 - mu) * dt;
   s.yaw += dYaw;
+  // Lean the turn asks for.
+  s.leanReq = Math.atan((v * r) / RIDE.g);
 
   // Turning rotates the velocity vector relative to the bike: that is the sideways slip.
   s.vl -= s.vf * dYaw;
   // Cross-slope: the hill pushes the bike toward the cliff.
   s.vl += RIDE.g * fix.cross * RIDE.slopeSideForce * dt * (fix.surface === 'grass' ? 1.4 : 1);
+  // Loose ground kicks the wheels sideways: one deterministic push per half metre, worse off the steady pace.
+  const kick =
+    hash2(Math.floor(s.s * 2), 11) *
+    SURFACE_KICK[fix.surface] *
+    Math.min(1.6, v / 10) *
+    (2 - stab) *
+    lerp(1, RIDE.standKickScale);
+  s.vl += kick * dt;
+
+  // Roll: slow bikes tip away from the lean the turn needs; speed (and standing in the band) steadies them.
+  const sf = smoothstep(
+    lerp(RIDE.selfLoSit, RIDE.selfLoStand),
+    lerp(RIDE.selfHiSit, RIDE.selfHiStand),
+    v,
+  );
+  const e = s.lean - s.leanReq;
+  const alpha =
+    (lerp(RIDE.tipSit, RIDE.tipStand) - lerp(RIDE.selfSit, RIDE.selfStand) * sf) * e -
+    (RIDE.rollDampMin + lerp(RIDE.rollDampSit, RIDE.rollDampStand) * sf) * s.leanRate +
+    RIDE.rollKickGain * kick +
+    RIDE.rollNoise * hash2(Math.floor(s.time * RIDE.rollNoiseHz), 29) * (1 - sf) -
+    RIDE.assist * 4 * s.lean;
+  if (sb < 0.05 && v < RIDE.dabSpeed) {
+    s.dab = true;
+    s.leanRate = -s.lean * RIDE.dabRate;
+  } else {
+    s.dab = false;
+    s.leanRate += alpha * dt;
+  }
+  s.lean += s.leanRate * dt;
   // Tyre grip pulls the slip back, capped by what the surface can give.
   // Throttle spends rear grip; the steady-pace band is the most stable.
-  const gripBudget = mu * RIDE.g * (1 - RIDE.throttleGripCost * throttle) * (0.5 + 0.5 * stab);
-  const pull = clamp(-s.vl * RIDE.gripRelax * dt, -gripBudget * dt, gripBudget * dt);
+  const gripBudget =
+    mu *
+    RIDE.g *
+    (1 - RIDE.throttleGripCost * throttle) *
+    (0.5 + 0.5 * stab) *
+    (1 - RIDE.wobbleGripCost * s.wobble);
+  const pull = clamp(-s.vl * TYRE_RELAX[fix.surface] * dt, -gripBudget * dt, gripBudget * dt);
   s.vl += pull;
 
   // Off the trail the ground drags hard.
@@ -117,12 +214,32 @@ export function stepBike(s: BikeState, input: RideInput, trail: Trail): BikeStat
   s.x += (fx * s.vf + rx * s.vl) * dt;
   s.z += (fz * s.vf + rz * s.vl) * dt;
 
+  const prevSlip = s.slip;
   s.slip = Math.abs(s.vl);
+  // A skid at speed seeds a weave; calm input lets it die, fighting the bars or holding gas grows it.
+  if (v > RIDE.vWobble && prevSlip < RIDE.skidSeedSlip && s.slip >= RIDE.skidSeedSlip)
+    s.wobble = Math.max(s.wobble, RIDE.wobbleSeed);
+  if (s.wobble > 0) {
+    const grow =
+      RIDE.wobbleGrow *
+      clamp((v - RIDE.vWobble) / (RIDE.vWobbleFull - RIDE.vWobble), 0, 1) *
+      (0.5 + Math.abs(input.steer)) *
+      (0.5 + throttle);
+    s.wobble += s.wobble * (grow - RIDE.wobbleDecay) * dt;
+    s.wobblePhase += 2 * Math.PI * RIDE.wobbleHz * dt;
+    if (s.wobble < RIDE.wobbleMin) s.wobble = 0;
+  }
   s.slipHold = s.slip > RIDE.crashSlip ? s.slipHold + dt : Math.max(0, s.slipHold - dt * 1.5);
   s.time += dt;
 
-  if (s.slipHold >= RIDE.crashTime) s.status = 'crashed';
-  else if (Math.abs(fix.d) > RIDE.edgeDrop) s.status = 'fell';
+  const crash = (status: RideStatus, cause: CrashCause) => {
+    s.status = status;
+    s.cause = cause;
+  };
+  if (s.slipHold >= RIDE.crashTime) crash('crashed', 'slip');
+  else if (Math.abs(s.lean) > RIDE.tipOver) crash('crashed', 'tipped');
+  else if (s.wobble >= 1) crash('crashed', 'wobble');
+  else if (Math.abs(fix.d) > RIDE.edgeDrop) crash('fell', 'edge');
   else if (s.s >= RIDE.trailLength - 2) s.status = 'finished';
   return s;
 }

@@ -134,12 +134,9 @@ canvas#game {
   margin: 0;
   opacity: 0.9;
 }
-#r-steer-zone {
+#r-touch {
   position: fixed;
-  left: 0;
-  top: 30%;
-  width: 55%;
-  bottom: 0;
+  inset: 0;
   touch-action: none;
 }
 #r-stick {
@@ -152,9 +149,26 @@ canvas#game {
   background: #fff2;
   pointer-events: none;
   display: none;
+  overflow: hidden;
 }
 #r-stick.on {
   display: block;
+}
+#r-stick-gas,
+#r-stick-brake {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  opacity: 0;
+}
+#r-stick-gas {
+  top: 0;
+  background: #f2c230aa;
+}
+#r-stick-brake {
+  bottom: 0;
+  background: #c4553aaa;
 }
 #r-knob {
   position: absolute;
@@ -164,40 +178,6 @@ canvas#game {
   height: 40px;
   border-radius: 50%;
   background: #fffc;
-}
-#r-gas,
-#r-brake {
-  position: fixed;
-  border: 0;
-  border-radius: 50%;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: #fff;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-}
-#r-gas {
-  right: calc(18px + env(safe-area-inset-right));
-  bottom: calc(26px + env(safe-area-inset-bottom));
-  width: 104px;
-  height: 104px;
-  background: #2f9a58cc;
-  font-size: 18px;
-  border: 3px solid #fff8;
-}
-#r-brake {
-  right: calc(138px + env(safe-area-inset-right));
-  bottom: calc(30px + env(safe-area-inset-bottom));
-  width: 76px;
-  height: 76px;
-  background: #c9372ccc;
-  font-size: 12px;
-  border: 3px solid #fff8;
-}
-#r-gas.on,
-#r-brake.on {
-  transform: scale(0.94);
-  filter: brightness(1.25);
 }
 #r-restart {
   position: fixed;
@@ -239,4 +219,166 @@ canvas#game {
   height: 100%;
   border-radius: 3px;
   background: #fff;
+}
+#r-surface {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#r-surface-i svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+#r-rider {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+#r-rider > * {
+  position: absolute;
+}
+#r-stance {
+  left: -24px;
+  top: -104px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #2a1d14b0;
+  transition: transform 0.15s;
+}
+#r-stance.pop {
+  transform: scale(1.25);
+}
+#r-stance svg,
+#r-dab svg,
+#r-wobble svg,
+#r-catch svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#r-dab {
+  left: 26px;
+  top: -92px;
+  width: 26px;
+  height: 26px;
+}
+#r-wobble {
+  left: -84px;
+  top: -104px;
+  width: 48px;
+  height: 48px;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #2a1d14b0;
+  animation: r-shake 0.12s infinite alternate;
+}
+@keyframes r-shake {
+  from {
+    transform: translateX(-3px) rotate(-6deg);
+  }
+  to {
+    transform: translateX(3px) rotate(6deg);
+  }
+}
+#r-gauge {
+  left: -40px;
+  top: -54px;
+  width: 80px;
+  height: 45px;
+}
+#r-gauge.warn path:first-child {
+  stroke: #f2c230;
+}
+#r-catch {
+  top: -46px;
+  width: 30px;
+  height: 30px;
+}
+#r-catch.l {
+  left: -76px;
+}
+#r-catch.r {
+  left: 46px;
+}
+[hidden] {
+  display: none !important;
+}
+#r-msg-i svg {
+  width: 72px;
+  height: 72px;
+}
+#r-gyro,
+#r-cal {
+  position: fixed;
+  right: calc(14px + env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  padding: 6px;
+  background: #2a1d14b0;
+}
+#r-gyro {
+  top: calc(150px + env(safe-area-inset-top));
+}
+#r-cal {
+  top: calc(230px + env(safe-area-inset-top));
+}
+#r-gyro svg,
+#r-cal svg {
+  width: 100%;
+  height: 100%;
+}
+#r-gyro.big {
+  width: 72px;
+  height: 72px;
+  box-shadow: 0 0 0 3px #f2c230;
+}
+#r-hint {
+  position: fixed;
+  inset: 25% 0 0 0;
+  display: flex;
+  pointer-events: none;
+}
+#r-hint > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-weight: 700;
+  text-shadow: 0 1px 4px #000a;
+}
+#r-hint .r-hint-l {
+  flex: 0 0 45%;
+}
+@media (orientation: landscape) {
+  #r-hint .r-hint-l {
+    flex: 0 0 40%;
+  }
+}
+#r-hint span {
+  width: 84px;
+  height: 84px;
+  animation: r-pulse 1.4s infinite ease-in-out;
+}
+#r-hint span svg {
+  width: 100%;
+  height: 100%;
+}
+#r-hint p {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+@keyframes r-pulse {
+  50% {
+    transform: translateY(-8px) scale(1.08);
+  }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initBike, stepBike, type RideInput } from '../../src/ride/bikeSim';
-import { autopilot } from '../../src/ride/autopilot';
+import { autopilot, balanceSteer } from '../../src/ride/autopilot';
 import { buildTrail, trailHeading } from '../../src/ride/trail';
 
 const trail = buildTrail();
@@ -15,7 +15,7 @@ function drive(seconds: number, throttle: (v: number) => number, extra = 0) {
     const inp: RideInput = {
       throttle: throttle(b.vf),
       brake: 0,
-      steer: Math.max(-1, Math.min(1, err * 2.2 + centre)),
+      steer: Math.max(-1, Math.min(1, err * 2.2 + centre + balanceSteer(b))),
     };
     stepBike(b, inp, trail);
   }
@@ -80,17 +80,35 @@ describe('bike sim', () => {
     expect(['fell', 'crashed']).toContain(b.status);
   });
 
-  it('finishes the whole trail at a steady 5-12 m/s, with small slip', () => {
-    for (const cruise of [5, 9, 12]) {
+  it('finishes the whole trail at a steady 5-12 m/s, with small but visible slides on loose ground', () => {
+    for (const [cruise, stand] of [
+      [5, false],
+      [9, false],
+      [12, false],
+      [9, true],
+    ] as const) {
       const b = initBike(trail);
       let maxSlip = 0;
+      let looseSlip = 0;
       for (let i = 0; i < 60 * 200 && b.status === 'riding'; i++) {
-        stepBike(b, autopilot(b, cruise), trail);
+        stepBike(b, autopilot(b, cruise, stand), trail);
         maxSlip = Math.max(maxSlip, b.slip);
+        if (b.surface === 'gravel' || b.surface === 'rock') looseSlip = Math.max(looseSlip, b.slip);
       }
       expect(b.status).toBe('finished');
-      expect(maxSlip).toBeLessThan(1);
+      expect(maxSlip).toBeLessThan(1.5);
+      expect(looseSlip).toBeGreaterThan(0.3);
     }
+  });
+
+  it('slides more on gravel than on dirt at a steady pace', () => {
+    const b = initBike(trail);
+    const peak: Record<string, number> = {};
+    for (let i = 0; i < 60 * 200 && b.status === 'riding'; i++) {
+      stepBike(b, autopilot(b, 9), trail);
+      peak[b.surface] = Math.max(peak[b.surface] ?? 0, b.slip);
+    }
+    expect(peak.gravel!).toBeGreaterThan(peak.dirt! * 1.5);
   });
 
   it('does not survive the loose ground at 16+ m/s with the same rider', () => {
@@ -98,5 +116,6 @@ describe('bike sim', () => {
     for (let i = 0; i < 60 * 200 && b.status === 'riding'; i++)
       stepBike(b, autopilot(b, 18), trail);
     expect(b.status).not.toBe('finished');
+    expect(b.cause).not.toBe('none');
   });
 });

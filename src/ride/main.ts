@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { autopilot } from './autopilot';
-import { initBike, stepBike, type BikeState } from './bikeSim';
+import { initBike, placeBike, stepBike, type BikeState, type CrashCause } from './bikeSim';
 import { BikeView } from './bikeView';
 import { Controls } from './controls';
 import { Dust, Tracks } from './effects';
+import { GyroSteer, type GyroState } from './gyro';
+import { ICONS, type IconName } from './icons';
 import { SURFACE_BUMP, ZONES, buildTrail, groundHeight, locate, type Surface } from './trail';
 import { RIDE } from './tuning';
 import { DUST_COLOR, buildWorld, dustiness, vx } from './worldView';
@@ -49,7 +51,53 @@ const controls = new Controls(ui);
 const el = (id: string) => document.getElementById(id)!;
 const kmh = el('r-kmh');
 const spFill = el('r-spfill');
-const surfaceEl = el('r-surface');
+const surfaceEl = el('r-surface-t');
+const surfaceIcon = el('r-surface-i');
+const riderEl = el('r-rider');
+const stanceEl = el('r-stance');
+const dabEl = el('r-dab');
+const wobbleEl = el('r-wobble');
+const gaugeEl = el('r-gauge');
+const needle = el('r-needle');
+const catchEl = el('r-catch');
+const msgIcon = el('r-msg-i');
+const hintEl = el('r-hint');
+dabEl.innerHTML = ICONS.dab;
+wobbleEl.innerHTML = ICONS.wobble;
+el('r-hint-stick').innerHTML = ICONS.stick;
+el('r-hint-hold').innerHTML = ICONS.holdRider;
+let hintOn = localStorage.getItem('ride.hintSeen') !== '1' && !auto;
+hintEl.hidden = !hintOn;
+
+// gyro spike: ?gyro=1 (&flip=1 mirrors the axis)
+const gyro = params.get('gyro') === '1' ? new GyroSteer(params.get('flip') === '1') : null;
+const gyroBtn = el('r-gyro');
+const calBtn = el('r-cal');
+const GYRO_ICON: Record<GyroState, IconName> = {
+  off: 'gyroEnable',
+  asking: 'gyroEnable',
+  denied: 'gyroDenied',
+  insecure: 'gyroInsecure',
+  nosignal: 'gyroNoSignal',
+  flat: 'gyroFlat',
+  on: 'gyroOn',
+};
+if (gyro) {
+  const show = () => {
+    gyroBtn.innerHTML = ICONS[GYRO_ICON[gyro.state]];
+    gyroBtn.classList.toggle('big', gyro.state === 'off');
+    calBtn.hidden = gyro.state !== 'on' && gyro.state !== 'flat';
+  };
+  gyroBtn.hidden = false;
+  calBtn.innerHTML = ICONS.calibrate;
+  gyro.onChange = show;
+  show();
+  gyroBtn.addEventListener('click', () => {
+    if (gyro.state === 'on' || gyro.state === 'flat') gyro.calibrate();
+    else gyro.enable();
+  });
+  calBtn.addEventListener('click', () => gyro.calibrate());
+}
 const timeEl = el('r-time');
 const gripFill = el('r-grip-fill');
 const msg = el('r-msg');
@@ -75,6 +123,23 @@ const marker = document.createElement('em');
 mapEl.style.position = 'absolute';
 mapEl.appendChild(marker);
 
+const SURFACE_ICON: Record<Surface, IconName> = {
+  dirt: 'surfaceDirt',
+  gravel: 'surfaceGravel',
+  rock: 'surfaceRock',
+  mud: 'surfaceMud',
+  grass: 'surfaceGrass',
+};
+const CRASH: Record<Exclude<CrashCause, 'none'>, [IconName, string, string]> = {
+  slip: ['crashSlip', 'Slid out', 'Too hard on loose ground.'],
+  tipped: ['crashTipped', 'Tipped over', 'Too slow: steer into the fall or add gas.'],
+  wobble: ['crashThrown', 'Thrown off', 'Wobble: ease off the gas and hold the bars.'],
+  edge: ['crashEdge', 'Over the edge', 'Stay off the cliff side.'],
+};
+let lastSurface: Surface | null = null;
+let lastStand = -1;
+const tmpP = new THREE.Vector3();
+
 const LABEL: Record<Surface, string> = {
   dirt: 'Dirt',
   gravel: 'Loose gravel',
@@ -92,18 +157,8 @@ let lastMark = 0;
 let doneShown = false;
 let best = Number(localStorage.getItem('ride.best') ?? 0) || 0;
 
-function placeAt(s: number): void {
-  const i = Math.floor(s);
-  bike = initBike(trail);
-  bike.s = i;
-  bike.x = trail.x[i]!;
-  bike.z = trail.z[i]!;
-  bike.yaw = Math.atan2(trail.tx[i]!, trail.tz[i]!);
-  bike.vf = s > 0 ? 9 : 0;
-}
-
 function reset(): void {
-  placeAt(startS);
+  bike = startS > 0 ? placeBike(trail, startS, 9) : initBike(trail);
   deathT = 0;
   camInit = false;
   doneShown = false;
@@ -112,6 +167,7 @@ function reset(): void {
 }
 reset();
 controls.onRestart = reset;
+controls.onCalibrate = () => gyro?.calibrate();
 el('r-restart').addEventListener('click', reset);
 controls.onPress = () => {
   if (bike.status !== 'riding' && deathT > 0.5) reset();
@@ -154,16 +210,14 @@ function render(dt: number): void {
     (Math.sin(b.time * 31) + 0.7 * Math.sin(b.time * 53 + 1)) *
     (b.status === 'riding' ? 1 : 0);
 
-  let lean = Math.max(
-    -0.75,
-    Math.min(0.75, b.bars * Math.min(1, b.vf / 14) * 0.55 + b.vl * RIDE.leanPerSlip),
-  );
+  let lean = Math.max(-1.2, Math.min(1.2, b.lean + b.vl * RIDE.leanPerSlip));
+  const shake = b.status === 'riding' ? b.wobble * Math.sin(b.wobblePhase) : 0;
   let fall = 0;
   let px = b.x;
   let pz = b.z;
   if (b.status === 'crashed') {
     deathT += dt;
-    lean = Math.min(1.45, lean + deathT * 4);
+    lean = Math.sign(lean || 1) * Math.min(1.45, Math.abs(lean) + deathT * 4);
     const slide = Math.max(0, 1 - deathT * 1.6) * 3 * dt;
     bike.x += fwdS.x * slide;
     bike.z += fwdS.y * slide;
@@ -182,7 +236,14 @@ function render(dt: number): void {
   bikeView.root.rotation.set(0, yawV, 0, 'YXZ');
   bikeView.root.rotateX(-pitch);
   wheelAngle += (b.vf / 0.31) * dt;
-  bikeView.update(wheelAngle, b.bars, lean, Math.min(1, b.vf / 14));
+  bikeView.update(
+    wheelAngle,
+    b.bars + shake * 0.6,
+    lean,
+    Math.min(1, b.vf / 14),
+    b.standBlend,
+    b.dab && b.status === 'riding',
+  );
   blob.position.set(vx(px), baseY + 0.05, pz);
   blob.visible = fall === 0;
 
@@ -233,7 +294,11 @@ function render(dt: number): void {
   if (b.status === 'riding') camYaw += diff * Math.min(1, 3.6 * dt);
   const cdx = -Math.sin(camYaw);
   const cdz = Math.cos(camYaw);
-  camera.position.set(vx(px) - cdx * dist, y + height + bump * 2, pz - cdz * dist);
+  camera.position.set(
+    vx(px) - cdx * dist + shake * 0.03 * Math.cos(camYaw),
+    y + height + bump * 2,
+    pz - cdz * dist + shake * 0.03 * Math.sin(camYaw),
+  );
   camera.lookAt(vx(px) + cdx * 6, y + 1.2, pz + cdz * 6);
   camera.fov = (portrait ? 70 : 60) + Math.min(10, b.vf * 0.5);
   camera.updateProjectionMatrix();
@@ -244,7 +309,44 @@ function render(dt: number): void {
   kmh.textContent = String(Math.round(b.vf * 3.6));
   spFill.style.width = `${Math.min(1, b.vf / RIDE.maxSpeed) * 100}%`;
   spFill.style.background = b.vf > RIDE.cruiseHi ? '#f2c230' : '#fff';
-  surfaceEl.textContent = LABEL[b.surface];
+  if (b.surface !== lastSurface) {
+    lastSurface = b.surface;
+    surfaceEl.textContent = LABEL[b.surface];
+    surfaceIcon.innerHTML = ICONS[SURFACE_ICON[b.surface]];
+  }
+  // rider badge: stance, foot down, balance gauge, catch arrow, wobble
+  tmpP.set(vx(px), y + 2.3, pz).project(camera);
+  riderEl.style.transform = `translate(${((tmpP.x + 1) / 2) * window.innerWidth}px, ${((1 - tmpP.y) / 2) * window.innerHeight}px)`;
+  riderEl.hidden = b.status !== 'riding';
+  const st = b.standBlend > 0.5 ? 1 : 0;
+  if (st !== lastStand) {
+    if (lastStand >= 0) {
+      stanceEl.classList.add('pop');
+      setTimeout(() => stanceEl.classList.remove('pop'), 150);
+    }
+    lastStand = st;
+    stanceEl.innerHTML = st ? ICONS.standing : ICONS.seated;
+  }
+  dabEl.hidden = !b.dab;
+  wobbleEl.hidden = b.wobble < 0.15 || b.status !== 'riding';
+  const err = b.lean - b.leanReq;
+  needle.setAttribute(
+    'transform',
+    `rotate(${Math.max(-90, Math.min(90, (b.lean / RIDE.tipOver) * 90))})`,
+  );
+  const warn =
+    Math.abs(err) > 0.12 && Math.sign(b.leanRate) === Math.sign(err) && b.status === 'riding';
+  gaugeEl.classList.toggle('warn', warn);
+  catchEl.hidden = !warn;
+  if (warn) {
+    catchEl.className = err > 0 ? 'r' : 'l';
+    catchEl.innerHTML = err > 0 ? ICONS.catchRight : ICONS.catchLeft;
+  }
+  if (hintOn && controls.usedStick && controls.usedStand) {
+    hintOn = false;
+    hintEl.hidden = true;
+    localStorage.setItem('ride.hintSeen', '1');
+  }
   timeEl.textContent = fmt(b.time);
   const sl = Math.min(1, b.slip / RIDE.crashSlip);
   gripFill.style.width = `${sl * 100}%`;
@@ -254,6 +356,7 @@ function render(dt: number): void {
   if (b.status !== 'riding' && !doneShown) {
     doneShown = true;
     msg.hidden = false;
+    msgIcon.innerHTML = '';
     if (b.status === 'finished') {
       if (best === 0 || b.time < best) {
         best = b.time;
@@ -262,11 +365,10 @@ function render(dt: number): void {
       msgH.textContent = `Finished ${fmt(b.time)}`;
       msgP.textContent = `Best ${fmt(best)}. Press anything to ride again.`;
     } else {
-      msgH.textContent = b.status === 'fell' ? 'Over the edge' : 'Slid out';
-      msgP.textContent =
-        b.status === 'fell'
-          ? 'Stay off the cliff side. Tap to retry.'
-          : 'Too hard on loose ground. Tap to retry.';
+      const [icon, head, tip] = CRASH[b.cause === 'none' ? 'slip' : b.cause];
+      msgIcon.innerHTML = ICONS[icon];
+      msgH.textContent = head;
+      msgP.textContent = `${tip} Tap to retry.`;
     }
   }
   if (b.status !== 'riding' && b.status !== 'finished' && deathT > 1.6) reset();
@@ -280,6 +382,7 @@ function frame(now: number): void {
   last = now;
   acc += dt;
   while (acc >= RIDE.dt) {
+    controls.steerOverride = gyro?.steer ?? null;
     stepBike(bike, auto ? autopilot(bike) : controls.read(), trail);
     acc -= RIDE.dt;
   }

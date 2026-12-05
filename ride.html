@@ -15,20 +15,58 @@
     <div id="r-hud">
       <div id="r-speed"><b id="r-kmh">0</b><span>km/h</span></div>
       <div id="r-spbar"><i id="r-spfill"></i></div>
-      <div id="r-surface">Dirt</div>
+      <div id="r-surface"><span id="r-surface-i"></span><b id="r-surface-t">Dirt</b></div>
       <div id="r-time">0:00.0</div>
       <div id="r-grip"><i id="r-grip-fill"></i><span>SLIP</span></div>
       <div id="r-map"></div>
     </div>
+    <div id="r-rider">
+      <span id="r-stance"></span><span id="r-dab"></span><span id="r-wobble"></span>
+      <svg id="r-gauge" viewBox="-50 -50 100 56">
+        <path d="M-42 0 A42 42 0 0 1 42 0" stroke="#c4553a" stroke-width="7" fill="none" />
+        <path
+          id="r-gauge-band"
+          d="M-30 -30 A42 42 0 0 1 30 -30"
+          stroke="#f6e7c8"
+          stroke-width="7"
+          fill="none"
+        />
+        <line
+          id="r-needle"
+          x1="0"
+          y1="0"
+          x2="0"
+          y2="-46"
+          stroke="#f2c230"
+          stroke-width="4"
+          stroke-linecap="round"
+        />
+      </svg>
+      <span id="r-catch"></span>
+    </div>
     <div id="r-msg" hidden>
+      <div id="r-msg-i"></div>
       <h1 id="r-msg-h"></h1>
       <p id="r-msg-p"></p>
     </div>
-    <div id="r-steer-zone"></div>
-    <div id="r-stick"><div id="r-knob"></div></div>
-    <button id="r-brake" type="button">BRAKE</button>
-    <button id="r-gas" type="button">GAS</button>
+    <div id="r-touch"></div>
+    <div id="r-stick">
+      <i id="r-stick-gas"></i><i id="r-stick-brake"></i>
+      <div id="r-knob"></div>
+    </div>
     <button id="r-restart" type="button" aria-label="Restart">&#8635;</button>
+    <button id="r-gyro" type="button" aria-label="Tilt steering" hidden></button>
+    <button id="r-cal" type="button" aria-label="Calibrate tilt" hidden></button>
+    <div id="r-hint" hidden>
+      <div class="r-hint-l">
+        <span id="r-hint-stick"></span>
+        <p>Gas, brake, steer</p>
+      </div>
+      <div class="r-hint-r">
+        <span id="r-hint-hold"></span>
+        <p>Hold to stand</p>
+      </div>
+    </div>
     <script type="module" src="/src/ride/main.ts"></script>
   </body>
 </html>

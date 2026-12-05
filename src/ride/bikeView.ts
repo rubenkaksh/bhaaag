@@ -37,6 +37,8 @@ export class BikeView {
   private readonly frontWheel = wheel();
   private readonly rearWheel = wheel();
   private readonly rider = new THREE.Group();
+  private readonly legL = new THREE.Group();
+  private readonly legR = new THREE.Group();
 
   constructor() {
     this.root.add(this.lean);
@@ -76,8 +78,12 @@ export class BikeView {
     head.position.set(0, 0.92, 0.2);
     R.add(head);
     R.add(box(0.28, 0.1, 0.1, visorM, 0, 0.92, 0.36));
-    R.add(box(0.15, 0.4, 0.22, pants, 0.14, 0.05, 0.0));
-    R.add(box(0.15, 0.4, 0.22, pants, -0.14, 0.05, 0.0));
+    // legs hang from the hip so they can straighten (standing) or swing out (foot down)
+    this.legR.position.set(0.14, 0.25, 0);
+    this.legL.position.set(-0.14, 0.25, 0);
+    this.legR.add(box(0.15, 0.4, 0.22, pants, 0, -0.2, 0));
+    this.legL.add(box(0.15, 0.4, 0.22, pants, 0, -0.2, 0));
+    R.add(this.legR, this.legL);
     R.add(box(0.12, 0.12, 0.45, jacket, 0.3, 0.55, 0.38));
     R.add(box(0.12, 0.12, 0.45, jacket, -0.3, 0.55, 0.38));
     R.add(box(0.36, 0.36, 0.16, dark, 0, 0.45, -0.1));
@@ -85,12 +91,26 @@ export class BikeView {
   }
 
   /** wheelAngle: radians of wheel spin; bars: -1..1 (visual right positive); leanRad: roll toward the right. */
-  update(wheelAngle: number, bars: number, leanRad: number, crouch: number): void {
+  update(
+    wheelAngle: number,
+    bars: number,
+    leanRad: number,
+    crouch: number,
+    stand = 0,
+    dab = false,
+  ): void {
     this.rearWheel.rotation.x = wheelAngle;
     this.frontWheel.rotation.x = wheelAngle;
     this.front.rotation.y = -bars * 0.35;
     this.lean.rotation.z = -leanRad;
-    this.rider.rotation.x = 0.28 + crouch * 0.18;
-    this.rider.position.z = -0.15 + crouch * 0.05;
+    this.rider.rotation.x = 0.28 + crouch * 0.18 + stand * 0.12;
+    this.rider.position.z = -0.15 + crouch * 0.05 + stand * 0.08;
+    this.rider.position.y = 1.02 + stand * 0.25;
+    // standing: legs reach down to the pegs; seated: thighs on the seat
+    const legLen = 1 + stand * 0.6;
+    this.legR.scale.y = legLen;
+    this.legL.scale.y = legLen;
+    this.legL.rotation.z = dab ? -0.7 : 0;
+    this.legL.rotation.x = dab ? -0.3 : 0;
   }
 }
