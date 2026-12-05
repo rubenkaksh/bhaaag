@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, Mesh, Vector3 } from 'three';
+import { Color, Mesh, NormalBlending, Vector3 } from 'three';
 import type { Group, MeshBasicMaterial, Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { pixelRatioFor } from '../../src/adapters/render/scene';
@@ -85,17 +85,17 @@ describe('sun placement (ADR 0005 D4, raised by ADR 0006 L-SKY)', () => {
 });
 
 describe('horizon haze (ADR 0006 L-SKY)', () => {
-  it('is an additive, depth-write-off band with max vertex alpha 0.35', () => {
+  it('is a normal-blended, depth-write-off band with max vertex alpha 0.28', () => {
     const haze = buildSkyView().getObjectByName('horizonHaze') as Mesh;
     expect(haze).toBeTruthy();
     const mat = haze.material as MeshBasicMaterial;
-    expect(mat.blending).toBe(AdditiveBlending);
+    expect(mat.blending).toBe(NormalBlending);
     expect(mat.depthWrite).toBe(false);
     const a = haze.geometry.attributes.color;
     expect(a.itemSize).toBe(4);
     let maxA = 0;
     for (let i = 0; i < a.count; i++) maxA = Math.max(maxA, a.getW(i));
-    expect(maxA).toBeLessThanOrEqual(0.35);
+    expect(maxA).toBeLessThanOrEqual(0.28);
     expect(maxA).toBeGreaterThan(0);
   });
 
