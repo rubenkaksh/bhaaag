@@ -12,7 +12,7 @@ import { MODE_IDS, lobbyModes } from '../../app/modes/registry';
 import { hasLocalBuilderLevel } from '../../content/builder/store';
 import { ORIENT_LABEL, ORIENT_PREFS } from './orientation';
 import type { OrientationControl } from './orientation';
-import { icon, iconSprite, levelIcon, tierIcon } from './lobbyIcons';
+import { icon, levelIcon, tierIcon } from './lobbyIcons';
 
 // Lobby / start page (T273). DOM + inline SVG icons; the backdrop is one small webp per orientation.
 // The game is created by the caller on the first PLAY, so nothing ticks
@@ -82,7 +82,6 @@ export function createLobby(root: HTMLElement, h: LobbyHandlers): Lobby {
         `<button type="button" role="radio" data-orient="${o}" aria-label="${ORIENT_LABEL[o]}">${icon(o)}<span>${ORIENT_LABEL[o]}</span></button>`,
     ).join('') +
     '</div></div>';
-  root.insertAdjacentHTML('beforeend', iconSprite());
   root.appendChild(lobby);
 
   // Loading screen (owner 2026-11-25): after PLAY the control hints show here, not in the lobby.

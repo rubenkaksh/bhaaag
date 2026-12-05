@@ -95,9 +95,9 @@ describe('A3 static budgets', () => {
     expect(meshes(createHeroRig().root).length).toBeLessThanOrEqual(6);
   });
 
-  it('backdrop is one draw per layer: plate + near card on Low', () => {
+  it('backdrop is one draw per layer plus the ground (ring + skirt merged) and the river (T511): plate + near card on Low', () => {
     expect(buildBackdrop('low').children.length).toBe(backdropDraws('low'));
-    expect(backdropDraws('low')).toBe(2);
+    expect(backdropDraws('low')).toBe(2 + 2);
   });
 
   it('house kit v2 (ADR 0013): instanced meshes <= 24 and Low draw calls <= 55 for a house level', () => {

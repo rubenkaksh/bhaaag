@@ -27,7 +27,7 @@ import type { World } from '../../core/world';
 import { applyTierMaps } from './homeTextures';
 import { buildLevelMeshes } from './levelView';
 import type { BuildLevelOpts } from './levelView';
-import { buildDust, buildSkyView, updateDust, updateSky } from './skyView';
+import { buildDust, buildSkyView, setSkyTier, updateDust, updateSky } from './skyView';
 import {
   GRAPHICS_TIER_EVENT,
   isTierAuto,
@@ -121,7 +121,7 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
 
   const scene = new Scene();
   scene.fog = new Fog(cfg.fog.color, cfg.fog.near, cfg.fog.far);
-  const sky = buildSkyView();
+  const sky = buildSkyView(cfg.tier);
   scene.add(sky);
   const dust = buildDust();
   scene.add(dust);
@@ -416,6 +416,7 @@ export function createGameScene(canvas: HTMLCanvasElement): GameScene {
     cfg = renderConfigFor(tier, coarse);
     applyConfig();
     loadBackdropFor(tier);
+    setSkyTier(sky, tier);
   }
 
   const onTierEvent = (e: Event): void => {
