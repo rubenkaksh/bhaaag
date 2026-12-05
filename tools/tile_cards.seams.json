@@ -1,0 +1,42 @@
+{
+  "far_medium": {
+    "seamDeltaE": 2.302,
+    "seamDeltaEBefore": 5.721,
+    "bytes": 42018,
+    "bytesBefore": 41886,
+    "lastOpaqueRow": 471,
+    "lastOpaqueRowBefore": 471
+  },
+  "far_high": {
+    "seamDeltaE": 2.14,
+    "seamDeltaEBefore": 6.143,
+    "bytes": 97574,
+    "bytesBefore": 98118,
+    "lastOpaqueRow": 737,
+    "lastOpaqueRowBefore": 737
+  },
+  "near_low": {
+    "seamDeltaE": 2.147,
+    "seamDeltaEBefore": 2.939,
+    "bytes": 23214,
+    "bytesBefore": 23378,
+    "lastOpaqueRow": 220,
+    "lastOpaqueRowBefore": 220
+  },
+  "near_medium": {
+    "seamDeltaE": 2.087,
+    "seamDeltaEBefore": 2.837,
+    "bytes": 51394,
+    "bytesBefore": 51688,
+    "lastOpaqueRow": 344,
+    "lastOpaqueRowBefore": 344
+  },
+  "near_high": {
+    "seamDeltaE": 1.828,
+    "seamDeltaEBefore": 2.923,
+    "bytes": 124096,
+    "bytesBefore": 124612,
+    "lastOpaqueRow": 764,
+    "lastOpaqueRowBefore": 764
+  }
+}
