@@ -32,6 +32,10 @@ const SYMBOLS: Record<string, [string, string]> = {
     '0 0 24 24',
     `<path d="M3 11L12 4L21 11Z M8 6.5L12 3L16 6.5" ${GOLDT}/><path d="M5 11V21H19V11" ${LINE}/><path d="M10 21V16H14V21" ${GOLD}/>`,
   ],
+  'lvl-home2': [
+    '0 0 24 24',
+    `<path d="M2 12L8 7L14 12Z" ${GOLDT}/><path d="M3.5 12V21H12.5V12" ${LINE}/><path d="M16 21V8H21V21M15 8L18.5 4L22 8" ${LINE}/><path d="M18.5 4V1.5" ${GOLD}/>`,
+  ],
   'lvl-hay': [
     '0 0 24 24',
     `<circle cx="12" cy="12" r="8.5" ${GOLD}/><path d="M12 12m-1 0a1 1 0 1 1 2 0a3 3 0 1 1-5-1a5 5 0 1 1 9 2" ${GOLD}/><path d="M2 21H22" ${LINE}/>`,
@@ -122,6 +126,7 @@ export const tierIcon = (n: number): string =>
 
 const LEVEL_ICON: Record<string, string> = {
   'nagarkot-home': 'lvl-home',
+  'nagarkot-home-v2': 'lvl-home2',
   'hay-run': 'lvl-hay',
   l1: 'lvl-descent',
   'valley-1': 'lvl-valley',

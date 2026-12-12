@@ -50,8 +50,13 @@ export interface HouseSpec {
 
 export const RUNOUT_GAP = 1.6;
 
+/** Half the footprint of each section landmark (its widest piece); the placement clearance in homeDress uses it. */
+export const LANDMARK_HALF: readonly number[] = [2.2, 1.8, 4.4, 3, 3.5];
+
 export interface PropSpec {
-  kind: 'crate' | 'boxPile' | 'hay' | 'tramp' | 'shed';
+  kind: 'crate' | 'boxPile' | 'hay' | 'tramp' | 'shed' | 'landmark';
+  /** 'landmark' only: which of the five section landmarks (0 watch tower .. 4 pagoda). Render only, no collider. */
+  lm?: number;
   x: number;
   z: number;
   groundY: number;

@@ -68,3 +68,20 @@ describe('framingFor', () => {
     expect(base).toEqual(copy);
   });
 });
+
+describe('framingFor wide FOV spike (T652)', () => {
+  it('adds degrees to fov and fovMax only, landscape and portrait, and is off by default', () => {
+    const land = layoutFor(844, 390, true);
+    const w = framingFor(land, base, 8);
+    expect(w.camera.fov).toBeCloseTo(base.fov + 8, 8);
+    expect(w.camera.fovMax).toBeCloseTo(base.fovMax + 8, 8);
+    expect(w.camera.dist).toBe(base.dist);
+    expect(w.camera.height).toBe(base.height);
+    expect(w.pitchLiftRad).toBeCloseTo(framingFor(land, base).pitchLiftRad, 8);
+    expect(framingFor(land, base).camera).toBe(base);
+    const p = framingFor(layoutFor(390, 844, true), base, 8);
+    expect(p.camera.fov).toBeCloseTo(96, 5); // 88 + 8, at the cap
+    expect(p.camera.fovMax).toBeLessThanOrEqual(106);
+    expect(p.camera.dist).toBeCloseTo(5.6, 5);
+  });
+});

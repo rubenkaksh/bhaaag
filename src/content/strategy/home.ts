@@ -38,6 +38,7 @@ import {
   MOVE_GRAB,
   MOVE_JUMP,
   MOVE_TIGHT,
+  MOVE_ZIP,
   NODE_ROAD,
   NODE_ROOF,
   buildEdges,
@@ -134,20 +135,35 @@ export function avgOutDegree(g: MazeGraph, st: MazeStats): number {
   return reach === 0 ? 0 : out / reach;
 }
 
-function homeValid(s: StrategyLevel, p: GenParams): boolean {
+/** Pass thresholds. v1 = the live Nagarkot Home; v2 = ~30 houses, parkour first (owner 2026-12-12). */
+interface HomeRules {
+  deadMax: number;
+  runsMin: number;
+  routeMaxS: number;
+  lineShareMax: number; // 1 = no limit
+}
+const V1_RULES: HomeRules = {
+  deadMax: HOME_DEAD_MAX,
+  runsMin: HOME_RUNS_MIN,
+  routeMaxS: HOME_ROUTE_MAX_S,
+  lineShareMax: 1,
+};
+
+function homeValid(s: StrategyLevel, p: GenParams, r: HomeRules = V1_RULES): boolean {
   const sm = s.summary;
   return (
     s.stats.goalReached &&
     sm.houses === p.houses &&
     sm.unreachedRoofs <= UNREACHED_MAX &&
     deadInRange(s, p) &&
-    s.stats.deadEnds.length <= HOME_DEAD_MAX &&
+    s.stats.deadEnds.length <= r.deadMax &&
     avgOutDegree(s.graph, s.stats) >= HOME_DEGREE_MIN &&
     (sm.routeDisjoint ?? 0) >= 2 &&
-    (sm.routeRuns ?? 0) >= HOME_RUNS_MIN &&
+    (sm.routeRuns ?? 0) >= r.runsMin &&
+    (sm.routeLineShare ?? 0) <= r.lineShareMax &&
     (sm.sprintGaps ?? 0) >= HOME_SPRINT_GAPS_MIN &&
     (sm.routeS ?? Infinity) > 0 &&
-    (sm.routeS ?? Infinity) <= HOME_ROUTE_MAX_S
+    (sm.routeS ?? Infinity) <= r.routeMaxS
   );
 }
 
@@ -294,6 +310,10 @@ function summarize(m: Measure, summary: StrategySummary): void {
     }
     summary.routeRuns = runs;
     summary.sprintGaps = gaps;
+    let zips = 0;
+    for (let i = 0; i + 1 < est.path.length; i++)
+      if (moveOf(nd[est.path[i]], nd[est.path[i + 1]], nd) === MOVE_ZIP) zips++;
+    summary.routeLineShare = est.path.length > 1 ? zips / (est.path.length - 1) : 0;
   }
 }
 
@@ -305,7 +325,7 @@ const BEND_EAST = 32; // R_A's east end = R_B's west edge (ROAD_HALF_W)
 const BEND_XE = BEND_EAST + 5; // world X of R_B's centre line (it is 10 m deep)
 type V3 = [number, number, number];
 
-function bendLevel(s: StrategyLevel): boolean {
+function bendLevel(s: StrategyLevel, routeMaxS: number = HOME_ROUTE_MAX_S): boolean {
   const L = s.layout;
   const road = L.roads[L.roads.length >> 1];
   let pn: MazeNode | null = null;
@@ -398,7 +418,7 @@ function bendLevel(s: StrategyLevel): boolean {
           )
         : 0,
   );
-  if (est === null || est.seconds > HOME_ROUTE_MAX_S) return false;
+  if (est === null || est.seconds > routeMaxS) return false;
   s.summary.routeM = est.metres;
   s.summary.routeS = est.seconds;
   const world: BendFrame = { pivotNode: pid, z0: z0n, zr, xEast: BEND_XE, nodes, tail, local: lv };
@@ -435,4 +455,54 @@ export function buildNagarkotHome(seed: number = NAGARKOT_HOME_SEED): StrategyLe
     return s;
   }
   throw new Error('nagarkot-home: no valid level within ' + MAX_SEED_TRIES + ' seeds of ' + seed);
+}
+
+// ---- Nagarkot Home v2 (owner 2026-12-12): ~30 houses, five rhythm sections, parkour first, ground is lethal ----
+// docs/plans/level-v2-sections.md (houses 3 / 7 / 6 / 8 / 6). Ziplines at most 1 in 5 route moves.
+export const NAGARKOT_HOME_V2_SEED = 20261255; // first valid seed of the 20261212 search (44 tries); validates on try 1
+const V2_RULES: HomeRules = { deadMax: 2, runsMin: 1, routeMaxS: 50, lineShareMax: 0.2 };
+const V2_DECO_ZIP: readonly number[] = [0, 0.3, 0.4, 0.1, 0.2]; // decoy zip chance per section
+const V2_SEG_SPEC: ReadonlyArray<readonly [string, number, [number, number], number[], boolean, number]> = [
+  ['ridge', 3, [1, 2], [6, 7], false, 0],
+  ['hillside', 7, [3, 4], [6, 7], true, 1],
+  ['turnings', 6, [3, 4], [6, 7, 11, 12], true, 2],
+  ['lower', 8, [3, 4], [6, 7], true, 3],
+  ['town', 6, [3, 4], [6, 7], false, 4],
+];
+const HOME_V2_SEGMENTS: readonly Segment[] = V2_SEG_SPEC.map((sp, i) => {
+  const seg = homeSegment(sp[0], sp[1], sp[2], sp[3], sp[4], SEGMENTS[i]);
+  const deco = seg.deco.slice();
+  if (deco.length > 3) deco[3] = V2_DECO_ZIP[i];
+  return { ...seg, deco };
+});
+export const HOME_V2_PARAMS: GenParams = {
+  ...HOME_PARAMS,
+  segments: HOME_V2_SEGMENTS,
+  houses: 30,
+  deadMax: V2_RULES.deadMax,
+  groundKills: true,
+  longRows: [1],
+};
+
+let homeV2Cached: StrategyLevel | null = null;
+let homeV2CachedFor = -1;
+let homeV2Tries = 0;
+
+/** Seeds tried (1 = the first seed worked) by the last buildNagarkotHomeV2. */
+export function nagarkotHomeV2Tries(): number {
+  return homeV2Tries;
+}
+
+/** The nagarkot-home-v2 level for a seed: the first seed from it that validates, no fallback. */
+export function buildNagarkotHomeV2(seed: number = NAGARKOT_HOME_V2_SEED): StrategyLevel {
+  if (homeV2Cached !== null && homeV2CachedFor === seed) return homeV2Cached;
+  for (let t = 0; t < MAX_SEED_TRIES; t++) {
+    const s = attemptStrategy((seed + t) >>> 0, HOME_V2_PARAMS);
+    if (s === null || !homeValid(s, HOME_V2_PARAMS, V2_RULES) || !bendLevel(s, V2_RULES.routeMaxS)) continue;
+    homeV2Cached = s;
+    homeV2CachedFor = seed;
+    homeV2Tries = t + 1;
+    return s;
+  }
+  throw new Error('nagarkot-home-v2: no valid level within ' + MAX_SEED_TRIES + ' seeds of ' + seed);
 }

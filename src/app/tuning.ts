@@ -22,6 +22,7 @@ export const MODE_OVERRIDES: Record<GameMode, TuningOverride> = {
   strategy: {},
   village: {},
   home: {},
+  home2: {},
   'g:valley-1': {},
   'g:home-street': {},
   'g:hay-run': {},

@@ -78,6 +78,7 @@ const worldSchema = z
     lineOnly: flag.optional(),
     climb: flag.optional(),
     parkour: flag.optional(),
+    groundKills: flag.optional(),
     lines: z.array(lineSchema).optional(),
     tramps: z.array(boxSchema).optional(),
     cushions: z.array(boxSchema).optional(),
@@ -170,6 +171,7 @@ export function loadWorldFromObject(obj: unknown): World {
   if (data.lineOnly !== undefined) w.lineOnly = data.lineOnly;
   if (data.climb !== undefined) w.climb = data.climb;
   if (data.parkour !== undefined) w.parkour = data.parkour;
+  if (data.groundKills !== undefined) w.groundKills = data.groundKills;
   if (data.lines !== undefined) {
     for (let i = 0; i < data.lines.length; i++) {
       const l = data.lines[i];

@@ -162,6 +162,7 @@ function play(sel: Selection): void {
     key === 'chase' ||
     key === 'village' ||
     key === 'home' ||
+    key === 'home2' ||
     key === 'strategy' ||
     isGraphMode(key) ||
     playable().find((l) => l.id === sel.level)?.builder !== undefined;
@@ -229,8 +230,8 @@ function play(sel: Selection): void {
         board,
       );
     }
-    if (key === 'home') {
-      const { loadHome } = await import('./homeAssets');
+    if (key === 'home' || key === 'home2') {
+      const { loadHome, loadHomeV2 } = await import('./homeAssets');
       return startGame(
         canvas,
         document.body,
@@ -239,7 +240,7 @@ function play(sel: Selection): void {
         undefined,
         undefined,
         undefined,
-        loadHome(),
+        key === 'home2' ? loadHomeV2() : loadHome(),
         board,
       );
     }

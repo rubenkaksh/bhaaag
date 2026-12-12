@@ -14,6 +14,7 @@ export const DEAD_FELL = 1; // kill plane
 export const DEAD_WALL = 2; // wall impact above vCling
 export const DEAD_HARD_LANDING = 3;
 export const DEAD_HAZARD = 4;
+export const DEAD_HOMEOWNER = 8; // groundKills level: road or ground touched, the homeowner catches the hero
 
 // eventBits: set during a step, cleared at the start of the next one.
 export const HERO_EV_HOOKED = 1; // hook fired and found an anchor

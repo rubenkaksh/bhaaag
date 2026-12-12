@@ -5,8 +5,9 @@
 
 import { GRAPH_INFO as GRAPH_LEVELS } from '../../content/graph/info';
 
-export type GameMode = 'classic' | 'chase' | 'strategy' | 'village' | 'home' | `g:${string}`;
-const BASE_MODES = ['classic', 'chase', 'strategy', 'village', 'home'] as const;
+export type GameMode =
+  'classic' | 'chase' | 'strategy' | 'village' | 'home' | 'home2' | `g:${string}`;
+const BASE_MODES = ['classic', 'chase', 'strategy', 'village', 'home', 'home2'] as const;
 /** The four fixed modes, then one `g:<id>` entry per registered graph level (ADR 0013 section 3.5). */
 export const GAME_MODES: readonly GameMode[] = [
   ...BASE_MODES,
@@ -29,6 +30,7 @@ export const MODE_INFO: Record<GameMode, ModeInfo> = {
   strategy: { hint: 'Stand on a gold pad and press Hook', hopChip: false },
   village: { hint: AIM_HINT, hopChip: true },
   home: { hint: 'Stand on a gold pad and press Hook', hopChip: false },
+  home2: { hint: 'Stay on the roofs: the road is lethal', hopChip: false },
 };
 export const BEST_KEYS: Record<GameMode, string> = {
   classic: 'bhagdori.best.l1',
@@ -36,6 +38,7 @@ export const BEST_KEYS: Record<GameMode, string> = {
   strategy: 'bhagdori.best.strategy',
   village: 'bhagdori.best.village',
   home: 'bhagdori.best.nagarkot-home',
+  home2: 'bhagdori.best.nagarkot-home-v2',
 };
 for (const g of GRAPH_LEVELS) {
   MODE_INFO[`g:${g.id}`] = { hint: GRAPH_HINT, hopChip: false };

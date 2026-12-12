@@ -1,6 +1,6 @@
 // Everything only nagarkot-home needs (T336c): the generator pass, the kit dressing and the path camera graph.
 // Behind one dynamic import (main.ts) so none of it is in the initial chunk (PRODUCT.md 17g).
-import { buildNagarkotHome } from '../content/strategy/home';
+import { buildNagarkotHome, buildNagarkotHomeV2 } from '../content/strategy/home';
 import { dressNagarkotHome } from '../adapters/render/decor/homeDress';
 import { PathCam } from '../content/graph/pathCamera';
 import type { PathGraph, PathNode } from '../content/graph/pathCamera';
@@ -40,8 +40,14 @@ export function buildHomePathGraph(s: StrategyLevel): PathGraph {
 
 /** The ready-to-play level: world JSON, kit dressing (levelView `graph` option) and path camera. */
 export function loadHome() {
-  const s = buildNagarkotHome();
-  const d = dressNagarkotHome(s);
+  return bundleOf(buildNagarkotHome());
+}
+/** Nagarkot Home v2 (2026-12-12): same dressing and camera, the ~30-house level with lethal roads. */
+export function loadHomeV2() {
+  return bundleOf(buildNagarkotHomeV2(), true);
+}
+function bundleOf(s: StrategyLevel, landmarks = false) {
+  const d = dressNagarkotHome(s, landmarks);
   return {
     level: s.level,
     graph: {

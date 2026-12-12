@@ -191,6 +191,7 @@ export interface GenParams {
   deadMin: number;
   deadMax: number;
   edge: EdgeOpts | undefined; // measure model (undefined = the frozen rules)
+  groundKills?: boolean; // level flag: road or ground is lethal (homeowner), v2
   longRows?: readonly number[]; // row indices built as 4-house terraces (32 m straight runs for the sprint)
 }
 
@@ -307,6 +308,7 @@ export interface StrategySummary {
   zMin: number; // downhill end of the level (terrain must reach it)
   length: number;
   // nagarkot-home only (strict route edges, no sprint or leak launches):
+  routeLineShare?: number; // zipline moves / all moves on the shortest route (v2 wants <= 0.2)
   routeDisjoint?: number; // node-disjoint start -> goal paths with the roads uncapped
   routeM?: number; // metres of the shortest route
   routeS?: number; // seconds of the shortest route
@@ -918,6 +920,7 @@ export function layoutToLevel(layout: Layout): LevelJson {
     hazards,
   };
   if (GP.home) level.parkour = 1;
+  if (GP.groundKills === true) level.groundKills = 1;
   return level;
 }
 

@@ -30,8 +30,28 @@ export function portraitBlend(aspect: number): number {
   return x * x * (3 - 2 * x);
 }
 
-export function framingFor(v: ViewportLayout, base: Tuning['camera']): Framing {
-  if (v.aspect >= 1) return { camera: base, lensShiftY: 0, pitchLiftRad: LANDSCAPE_PITCH_LIFT_DEG * DEG };
+/** FOV spike (T652, owner-approved 2026-12-12, v2 only): degrees added so the view shows more to the left and right. FOV only: no pose, pitch or distance change. */
+export const WIDE_FOV_DEG = 8;
+const WIDE_FOV_CAP = 96;
+const WIDE_FOV_MAX_CAP = 106;
+
+export function framingFor(v: ViewportLayout, base: Tuning['camera'], wideDeg = 0): Framing {
+  const fr = baseFraming(v, base);
+  if (wideDeg <= 0) return fr;
+  const c = fr.camera;
+  return {
+    ...fr,
+    camera: {
+      ...c,
+      fov: Math.min(WIDE_FOV_CAP, c.fov + wideDeg),
+      fovMax: Math.min(WIDE_FOV_MAX_CAP, c.fovMax + wideDeg),
+    },
+  };
+}
+
+function baseFraming(v: ViewportLayout, base: Tuning['camera']): Framing {
+  if (v.aspect >= 1)
+    return { camera: base, lensShiftY: 0, pitchLiftRad: LANDSCAPE_PITCH_LIFT_DEG * DEG };
   const t = portraitBlend(v.aspect);
   const aspect = Math.max(0.2, v.aspect);
   const fovP = Math.min(88, Math.max(60, (2 * Math.atan(Math.tan(26 * DEG) / aspect)) / DEG));

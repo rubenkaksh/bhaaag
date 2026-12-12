@@ -5,6 +5,7 @@ import {
   DEAD_FELL,
   DEAD_HARD_LANDING,
   DEAD_HAZARD,
+  DEAD_HOMEOWNER,
   DEAD_WALL,
   HERO_AIRBORNE,
   HERO_ATTACHED,
@@ -108,7 +109,7 @@ import { DustPuff } from '../adapters/render/dustPuff';
 import { cushionBelow, diveStep } from '../adapters/render/diveTrigger';
 import { PadBounce, cushionUnder } from '../adapters/render/padBounce';
 import { GameLoop } from './loop';
-import { framingFor } from '../adapters/render/framing';
+import { WIDE_FOV_DEG, framingFor } from '../adapters/render/framing';
 import { MODE_INFO, graphIdOf, isGraphMode, readBest, writeBest } from './modes/mode';
 import { loadBest, rulesForKey } from './modes/registry';
 import { RunClock } from './runClock';
@@ -152,6 +153,7 @@ const DEATH_MSG: Record<number, string> = {
   [DEAD_WALL]: 'Too low: hit the wall too fast. Hold BRAKE to slow down',
   [DEAD_HARD_LANDING]: 'Too hard a landing',
   [DEAD_HAZARD]: 'Hit a hazard',
+  [DEAD_HOMEOWNER]: 'Caught by the homeowner!',
   [DEAD_CAUGHT]: 'The dragon caught you',
 };
 
@@ -1402,7 +1404,7 @@ export function startGame(
   const applyViewport = (v: ViewportLayout, flipped: boolean): void => {
     viewport = v;
     gs.resize();
-    const fr = framingFor(v, cfg.camera);
+    const fr = framingFor(v, cfg.camera, mode === 'home2' ? WIDE_FOV_DEG : 0);
     camCfg = fr.camera;
     pitchLift = fr.pitchLiftRad;
     gs.setLensShift(fr.lensShiftY);

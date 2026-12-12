@@ -724,6 +724,75 @@ function cropDress(o: Out, h: HouseSpec, seed: number): void {
   }
 }
 
+/**
+ * Section landmarks (v2, 2026-12-12): five stacks of kit boxes, one per section, standing off the route.
+ * Brick, clay and tin only (cream means safe, gold interactive, terracotta danger). Render only: no collider,
+ * so the hero never touches one. Each stack shares one centre; `sink` runs the base below the plinth so a slope never shows a gap.
+ */
+const LANDMARKS: ReadonlyArray<ReadonlyArray<readonly [string, number, number, number]>> = [
+  // 0 timber watch tower at the spawn: legs, platform, cabin, tin roof
+  [
+    ['clay', 3, 6, 3],
+    ['brick', 4.2, 0.4, 4.2],
+    ['brick', 3, 2.2, 3],
+    ['tin', 4.4, 0.5, 4.4],
+  ],
+  // 1 small shrine roof
+  [
+    ['brick', 3, 1.4, 3],
+    ['clay', 2, 2.2, 2],
+    ['tin', 3.6, 0.4, 3.6],
+    ['tin', 0.3, 1, 0.3],
+  ],
+  // 2 market terrace with a cloth canopy
+  [
+    ['clay', 8, 1.2, 6],
+    ['brick', 0.4, 3, 0.4],
+    ['brick', 8.4, 0.25, 6.4],
+    ['tin', 8.8, 0.3, 6.8],
+  ],
+  // 3 stepped brick tower
+  [
+    ['brick', 6, 4, 6],
+    ['clay', 4.6, 4, 4.6],
+    ['brick', 3.2, 4, 3.2],
+    ['clay', 1.8, 2, 1.8],
+    ['tin', 2.6, 0.4, 2.6],
+  ],
+  // 4 multi-tier pagoda at the goal
+  [
+    ['brick', 5, 2.5, 5],
+    ['tin', 7, 0.4, 7],
+    ['clay', 4, 2.2, 4],
+    ['tin', 5.6, 0.4, 5.6],
+    ['clay', 3, 2, 3],
+    ['tin', 4.2, 0.4, 4.2],
+    ['clay', 2, 1.8, 2],
+    ['tin', 2.8, 0.4, 2.8],
+    ['tin', 0.3, 2.5, 0.3],
+  ],
+];
+function dressLandmark(o: Out, p: PropSpec): void {
+  const stack = LANDMARKS[p.lm ?? 0];
+  if (stack === undefined) return;
+  const sink = 3;
+  let y = p.groundY - sink;
+  for (let i = 0; i < stack.length; i++) {
+    const [mat, w, h, d] = stack[i];
+    const hh = i === 0 ? h + sink : h;
+    const col = mat === 'brick' ? BRICK : mat === 'clay' ? HOME_CLAY : HOME_TIN;
+    // the canopy posts of the market (2) are four corner posts, not one centre block
+    if (p.lm === 2 && i === 1) {
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1])
+          o.kit.add('crate', p.x + sx * 3.8, y, p.z + sz * 2.8, w, h, d, 0, c(col));
+    } else {
+      o.kit.add(mat === 'tin' ? 'homeTin' : 'crate', p.x, y, p.z, w, hh, d, 0, c(col));
+    }
+    y += hh;
+  }
+}
+
 function dressProp(o: Out, p: PropSpec, home: boolean): void {
   const g = p.groundY;
   const sq = (size: number): Rect => ({
@@ -733,6 +802,9 @@ function dressProp(o: Out, p: PropSpec, home: boolean): void {
     z1: p.z + size / 2,
   });
   switch (p.kind) {
+    case 'landmark':
+      dressLandmark(o, p);
+      return;
     case 'crate': {
       const r = sq(HK.crate);
       if (o.kit.add('crate', p.x, g, p.z, HK.crate, HK.crate, HK.crate, p.yaw, c(CREAM))) {

@@ -10,8 +10,14 @@ import { classicLevels } from '../../src/app/modes/levels';
 describe('shipped builder levels in the Classic row', () => {
   it('flag off: a shipped entry follows Hay Run, before saved library levels', () => {
     const rows = classicLevels(false, false, [{ id: 'lib1', name: 'Saved', visible: true }]);
-    expect(rows.map((l) => l.id)).toEqual(['nagarkot-home', 'hay-run', 'b:my-level', 'l:lib1']);
-    expect(rows[2]).toMatchObject({ label: 'My Level', key: 'strategy', builder: 'shipped' });
+    expect(rows.map((l) => l.id)).toEqual([
+      'nagarkot-home',
+      'nagarkot-home-v2',
+      'hay-run',
+      'b:my-level',
+      'l:lib1',
+    ]);
+    expect(rows[3]).toMatchObject({ label: 'My Level', key: 'strategy', builder: 'shipped' });
   });
 
   it('flag on: listed exactly once', () => {

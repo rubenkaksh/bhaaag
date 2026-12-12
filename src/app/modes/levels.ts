@@ -32,6 +32,10 @@ export const SHOW_LEGACY_LEVELS = false;
 
 const HOME_LEVEL: LevelEntry = { id: DEFAULT_LEVEL, label: 'Nagarkot Home', key: 'home' };
 
+/** v2 (2026-12-12): ~30 houses, roads lethal, own board and best time. `DEFAULT_LEVEL` flips only after the owner finishes it three times on a phone. */
+export const HOME_V2_ID = 'nagarkot-home-v2';
+const HOME_V2_LEVEL: LevelEntry = { id: HOME_V2_ID, label: 'Nagarkot Home v2', key: 'home2' };
+
 /** Hay Run (2026-11-20): hidden from the lobby by owner decision D2 (2026-11-30); `?level=hay-run` still plays it. */
 const HAY_LEVEL: LevelEntry = { id: 'hay-run', label: 'Hay Run', key: 'g:hay-run', hidden: true };
 
@@ -66,8 +70,8 @@ export function classicLevels(
     key: 'strategy',
     builder: 'shipped',
   }));
-  if (!showLegacy) return [HOME_LEVEL, HAY_LEVEL, ...shipped, ...saved];
-  const out: LevelEntry[] = [HOME_LEVEL, HAY_LEVEL, ...LEGACY_LEVELS, ...shipped];
+  if (!showLegacy) return [HOME_LEVEL, HOME_V2_LEVEL, HAY_LEVEL, ...shipped, ...saved];
+  const out: LevelEntry[] = [HOME_LEVEL, HOME_V2_LEVEL, HAY_LEVEL, ...LEGACY_LEVELS, ...shipped];
   if (hasLocalBuilder) {
     out.push({ id: LOCAL_BUILDER_ID, label: 'My level', key: 'strategy', builder: 'local' });
   }

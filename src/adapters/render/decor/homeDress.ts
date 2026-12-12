@@ -19,7 +19,7 @@ import { HAZARD_LIP } from '../../../content/strategy/gen';
 import type { Box } from '../../../content/strategy/gen';
 import { NODE_ROOF, relation } from '../../../content/strategy/graph';
 import type { MazeNode } from '../../../content/strategy/graph';
-import { HK, deckY } from '../../../content/house/houseSpec';
+import { HK, LANDMARK_HALF, deckY } from '../../../content/house/houseSpec';
 import type { Face, HouseSpec, PropSpec } from '../../../content/house/houseSpec';
 import type { GullyPatch } from '../gully';
 
@@ -176,8 +176,70 @@ export function terrainProfile(hazards: readonly Box[]): [number, number][] {
   return profile;
 }
 
-export function dressNagarkotHome(s: StrategyLevel): HomeDressing {
+/** Distance from a point to a node rectangle (0 inside). */
+function rectDist(n: MazeNode, x: number, z: number): number {
+  const dx = Math.max(n.x0 - x, 0, x - n.x1);
+  const dz = Math.max(n.z0 - z, 0, z - n.z1);
+  return Math.hypot(dx, dz);
+}
+
+/**
+ * Section landmarks (v2): one render-only prop per section, beside a host roof (spawn house for section 0, the goal
+ * house for the last, the middle roof otherwise). The spot is the nearest of eight directions and growing radii that
+ * keeps the whole footprint 3 m clear of every node, so it never sits on the route; ground height is the host's.
+ */
+export function landmarkProps(
+  wn: readonly MazeNode[],
+  segOf: (house: number) => number,
+  groundOf: (nodeIdx: number) => number,
+): PropSpec[] {
+  const bySeg: number[][] = [[], [], [], [], []];
+  for (let i = 0; i < wn.length; i++) {
+    if (wn[i].kind !== NODE_ROOF) continue;
+    const sg = segOf(wn[i].house);
+    if (sg >= 0 && sg < bySeg.length) bySeg[sg].push(i);
+  }
+  const out: PropSpec[] = [];
+  for (let sg = 0; sg < bySeg.length; sg++) {
+    const list = bySeg[sg];
+    if (list.length === 0) continue;
+    const host =
+      wn[
+        sg === 0
+          ? list[0]
+          : sg === bySeg.length - 1
+            ? list[list.length - 1]
+            : list[list.length >> 1]
+      ];
+    const cx = (host.x0 + host.x1) / 2;
+    const cz = (host.z0 + host.z1) / 2;
+    const half = LANDMARK_HALF[sg];
+    let spot: [number, number] | null = null;
+    for (let r = 8; r <= 40 && spot === null; r += 2) {
+      for (let a = 0; a < 8 && spot === null; a++) {
+        const x = cx + r * Math.cos((a * Math.PI) / 4);
+        const z = cz + r * Math.sin((a * Math.PI) / 4);
+        let clear = true;
+        for (let k = 0; k < wn.length && clear; k++) clear = rectDist(wn[k], x, z) >= half + 3;
+        if (clear) spot = [x, z];
+      }
+    }
+    if (spot === null) continue;
+    out.push({
+      kind: 'landmark',
+      lm: sg,
+      x: spot[0],
+      z: spot[1],
+      groundY: groundOf(wn.indexOf(host)),
+      yaw: 0,
+    });
+  }
+  return out;
+}
+
+export function dressNagarkotHome(s: StrategyLevel, landmarks = false): HomeDressing {
   const houses: HouseSpec[] = [];
+  const nodeGround: number[] = [];
   const perNode: number[] = [];
   const skip = new Set<number>();
   const sol = s.level.solids;
@@ -190,6 +252,7 @@ export function dressNagarkotHome(s: StrategyLevel): HomeDressing {
     const storeys: 1 | 2 = h.h > 4.5 ? 2 : 1;
     // groundY from the deck so the kit deck equals the collider deck exactly
     const groundY = n.y - HK.plinth - HK.storey * storeys;
+    nodeGround[i] = groundY;
     const bent = s.world !== undefined && s.world.tail[i];
     const guard: Face[] = [];
     if (!n.cushion) {
@@ -233,7 +296,13 @@ export function dressNagarkotHome(s: StrategyLevel): HomeDressing {
 
   return {
     houses,
-    props: [],
+    props: landmarks
+      ? landmarkProps(
+          wn,
+          (h) => s.layout.houses[h]?.seg ?? -1,
+          (i) => nodeGround[i],
+        )
+      : [],
     profile,
     patches: [],
     seed: s.seed,

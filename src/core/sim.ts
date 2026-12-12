@@ -18,6 +18,7 @@ import {
   DEAD_FELL,
   DEAD_HARD_LANDING,
   DEAD_HAZARD,
+  DEAD_HOMEOWNER,
   DEAD_WALL,
   HERO_ATTACHED,
   HERO_AIRBORNE,
@@ -425,6 +426,10 @@ function hazardContact(s: HeroState, w: World, cfg: Tuning, hi: number): void {
     return;
   }
   if (s.mode === HERO_HANGING) return; // feet in the hillside while hanging a ledge: not lethal
+  if (w.groundKills === 1) {
+    killHero(s, DEAD_HOMEOWNER); // the homeowner catches the hero: soft touches kill too
+    return;
+  }
   const top = w.hazards[hi].max.y;
   if (s.hill === 1 && s.grounded === 1) {
     s.py = top; // already walking on it

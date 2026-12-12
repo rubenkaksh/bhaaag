@@ -192,6 +192,8 @@ export function emitProp(p: PropSpec, out: LevelJsonDraft): void {
       out.cushions.push(slab(r, g + HK.hayTop));
       return;
     }
+    case 'landmark':
+      return; // render only: a landmark stands off the route and has no collider
     case 'shed':
       solid(out, squareRect(p, HK.shedSize), base, g + HK.shedTop, STYLE_PROP);
       return;
