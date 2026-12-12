@@ -62,3 +62,33 @@ export function tierBytes(tier: GraphicsTier, sizeOf: (file: string) => number):
   for (const e of TEXTURE_MANIFEST) if (e.tiers.includes(tier)) t += sizeOf(e.file);
   return t;
 }
+
+/**
+ * Base colour of the near ridge card per tier (card T511), written by tools/near_base.py (--check compares this block).
+ * NEAR_BASE: mean of the last opaque row (alpha >= 0.98; the rows below fade to transparent) of near_<tier>.webp.
+ * NEAR_BASE_TINT: that colour as the card draws it (map x fog tint 0.12). The sky dome below the horizon, the ground
+ * ring's outer edge and the skirt (backdrop.ts) all use it, so they meet the card with no step.
+ */
+export const NEAR_BASE: Record<GraphicsTier, { hex: string; row: number; rows: number }> = {
+  low: { hex: '#272b1f', row: 220, rows: 256 },
+  medium: { hex: '#282b1f', row: 344, rows: 400 },
+  high: { hex: '#272a1f', row: 764, rows: 887 },
+};
+
+export const NEAR_BASE_TINT: Record<GraphicsTier, string> = {
+  low: '#27291d',
+  medium: '#27291d',
+  high: '#26281d',
+};
+
+/** Near ridge card geometry shared by backdrop.ts (the card) and skyView.ts (haze peak): 450 m radius, image repeated
+ *  4 times round the circle for sizing, 1774x428 aspect, 0.8 height factor; eyeRow 0.9 of the height is below the eye. */
+export const NEAR_CARD_HEIGHT = ((2 * Math.PI * 450) / 4 / (1774 / 428)) * 0.8;
+export const NEAR_CARD_EYE_ROW = 0.9;
+
+/** Height, in metres relative to the camera, of the bottom edge of the near card's last opaque row. The ground skirt
+ *  starts here, and the horizon haze peaks here. */
+export function skirtTopOffset(tier: GraphicsTier): number {
+  const b = NEAR_BASE[tier];
+  return NEAR_CARD_HEIGHT * (1 - NEAR_CARD_EYE_ROW - (b.row + 1) / b.rows);
+}

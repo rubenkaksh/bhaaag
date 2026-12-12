@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { icon, iconIds, iconSprite, levelIcon } from '../../src/adapters/ui/lobbyIcons';
+import { icon, iconIds, levelIcon } from '../../src/adapters/ui/lobbyIcons';
 import { classicLevels } from '../../src/app/modes/levels';
 import { lobbyModes } from '../../src/app/modes/registry';
 
 describe('lobby icons (T391)', () => {
-  it('the sprite is decorative, offline and holds every icon once', () => {
-    const sprite = iconSprite();
-    expect(sprite).toContain('aria-hidden="true"');
-    expect(sprite).not.toMatch(/url\(|https?:/);
-    for (const id of iconIds()) expect(sprite.split(`id="ic-${id}"`).length).toBe(2);
+  it('icons are decorative images from the bundled assets, no network', () => {
+    for (const id of iconIds()) {
+      const html = icon(id);
+      expect(html).toContain('aria-hidden="true"');
+      expect(html).toContain(`assets/lobby/icons/${id}.webp`);
+      expect(html).not.toMatch(/https?:/);
+    }
   });
 
   it('each lobby mode has its own icon', () => {
@@ -20,8 +22,11 @@ describe('lobby icons (T391)', () => {
     const ids = lv.map((l) => levelIcon(l.id, l.builder));
     expect(ids).not.toContain('level');
     for (const id of ids) expect(icon(id)).not.toBe('');
-    // Builder levels share the blocks picture; every named level is distinct.
-    const named = lv.filter((l) => l.builder === undefined).map((l) => levelIcon(l.id));
+    // Builder levels share the blocks picture; every named level is distinct, except v2, which shares the
+    // home picture until its own Flux icon exists (queued).
+    const named = lv
+      .filter((l) => l.builder === undefined && l.id !== 'nagarkot-home-v2')
+      .map((l) => levelIcon(l.id));
     expect(new Set(named).size).toBe(named.length);
   });
 

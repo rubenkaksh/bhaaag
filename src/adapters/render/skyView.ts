@@ -10,6 +10,7 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
+  NormalBlending,
   Object3D,
   Points,
   PointsMaterial,
@@ -19,6 +20,8 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry32 } from './decor/placeDecor';
+import type { GraphicsTier } from './graphicsTier';
+import { NEAR_BASE_TINT, skirtTopOffset } from './textureManifest';
 
 // ADR 0005 D4: sunset sky, visible sun, clouds (the mountain rings live in backdrop.ts). Stock materials,
 // vertex colours, no textures, no per-frame allocation. Fog is off for every piece here
@@ -46,6 +49,7 @@ const SUN_DIST = 470;
 const CLOUD_DIST = 440;
 const CLOUD_COUNT = 7;
 
+/** Fallback below-horizon colour for skyColorAt callers that pass none; the dome itself uses NEAR_BASE_TINT[tier]. */
 const BELOW_HORIZON = new Color('#e6a77a');
 const SUN_BOOST = new Color('#ffd890');
 // Stops by normalised height h (sphere radius 500, so h = dir.y).
@@ -77,19 +81,25 @@ export function sunBoost(dir: Vector3, c: Color): Color {
   return c.lerp(SUN_BOOST, 0.5 * d * d * d * d);
 }
 
-function buildDome(): Mesh {
-  const geo = new SphereGeometry(SKY_RADIUS, 32, 16);
+/** Writes the dome's vertex colours: the gradient above the horizon, NEAR_BASE_TINT (no sun boost) below it. */
+function paintDome(geo: SphereGeometry, tier: GraphicsTier): void {
   const pos = geo.attributes.position;
   const colors: number[] = [];
   const dir = new Vector3();
   const c = new Color();
+  const below = new Color(NEAR_BASE_TINT[tier]);
   for (let i = 0; i < pos.count; i++) {
     dir.fromBufferAttribute(pos, i).normalize();
-    skyColorAt(dir.y, c);
-    sunBoost(dir, c);
+    if (dir.y < 0) c.copy(below);
+    else sunBoost(dir, skyColorAt(dir.y, c));
     colors.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new Float32BufferAttribute(colors, 3));
+}
+
+function buildDome(tier: GraphicsTier): Mesh {
+  const geo = new SphereGeometry(SKY_RADIUS, 32, 16);
+  paintDome(geo, tier);
   const mesh = new Mesh(
     geo,
     new MeshBasicMaterial({ vertexColors: true, side: BackSide, depthWrite: false, fog: false }),
@@ -98,6 +108,14 @@ function buildDome(): Mesh {
   // ADR 0006 L-SKY draw order: dome first (-2), then the core (-1), then the backdrop rings (-1.8..-1.3, backdrop.ts).
   mesh.renderOrder = -2;
   return mesh;
+}
+
+/** Re-paints the dome below the horizon for a new graphics tier (each tier has its own near card base colour). */
+export function setSkyTier(sky: Group, tier: GraphicsTier): void {
+  const dome = sky.getObjectByName('skyDome') as Mesh | undefined;
+  if (dome !== undefined) paintDome(dome.geometry as SphereGeometry, tier);
+  const haze = sky.getObjectByName('horizonHaze');
+  if (haze !== undefined) haze.position.y = skirtTopOffset(tier);
 }
 
 /** Sun disc and additive glow, both at SUN_DIST along SUN_DIR, facing the group origin. */
@@ -283,24 +301,34 @@ function buildClouds(
   return mesh;
 }
 
+/** Haze ring radius: just inside the near ridge card (450 m, backdrop.ts). */
+const HAZE_R = 440;
+// The haze peak sits at the skirt top (textureManifest.skirtTopOffset(tier)): where the ground meets the near card.
+/** Rows span +3 degrees above and -2 degrees below the peak, at HAZE_R. */
+const HAZE_TOP = HAZE_R * Math.tan(3 * DEG);
+const HAZE_BOTTOM = -HAZE_R * Math.tan(2 * DEG);
+
 /**
- * ADR 0006 L-SKY: horizon haze. Open cylinder band inside every mountain (r 240, y +9,
- * spanning el -2.9° to +7.1°), additive, veils the ridge while the city occludes it.
- * Vertex alpha by row (top 0, middle 0.35, bottom 0) scaled towards the sun azimuth.
+ * T511 (design B3): horizon haze. Open cylinder band centred on the camera (the sky group rides the camera
+ * position every frame), r 440 m, peak row at the near card's bottom edge, normal blending so it lays a warm
+ * veil over the ground-to-card seam instead of an additive white stripe. Vertex alpha by row (top 0, peak 0.28,
+ * bottom 0), scaled towards the sun azimuth.
  */
-function buildHaze(): Mesh {
-  const geo = new CylinderGeometry(240, 240, 42, 48, 2, true);
+function buildHaze(tier: GraphicsTier): Mesh {
+  const geo = new CylinderGeometry(HAZE_R, HAZE_R, 38, 48, 2, true);
   const pos = geo.attributes.position;
-  const c = new Color('#ffb070');
+  const c = new Color(HAZE);
   const cols: number[] = [];
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     const len = Math.hypot(x, z) || 1;
     const toward = Math.max(0, (x / len) * SUN_H.x + (z / len) * SUN_H.z);
-    // heightSegments 2 -> three rows: y = +21 (top), 0 (middle), -21 (bottom).
-    const rowAlpha = Math.abs(pos.getY(i)) < 10 ? 0.35 : 0;
-    cols.push(c.r, c.g, c.b, rowAlpha * (0.4 + 0.6 * toward * toward));
+    // heightSegments 2 -> three rows: top, middle (peak), bottom.
+    const y0 = pos.getY(i);
+    const mid = Math.abs(y0) < 10;
+    pos.setY(i, mid ? 0 : y0 > 0 ? HAZE_TOP : HAZE_BOTTOM);
+    cols.push(c.r, c.g, c.b, (mid ? 0.28 : 0) * (0.4 + 0.6 * toward * toward));
   }
   geo.setAttribute('color', new Float32BufferAttribute(cols, 4));
   const mesh = new Mesh(
@@ -308,7 +336,7 @@ function buildHaze(): Mesh {
     new MeshBasicMaterial({
       vertexColors: true,
       transparent: true,
-      blending: AdditiveBlending,
+      blending: NormalBlending,
       depthWrite: false,
       depthTest: true,
       fog: false,
@@ -316,16 +344,16 @@ function buildHaze(): Mesh {
     }),
   );
   mesh.name = 'horizonHaze';
-  mesh.position.y = 9;
+  mesh.position.y = skirtTopOffset(tier);
   return mesh;
 }
 
 /** Sky group (dome, sun, clouds, horizon haze). The caller moves it to the camera position each frame. */
-export function buildSkyView(): Group {
+export function buildSkyView(tier: GraphicsTier = 'medium'): Group {
   const g = new Group();
-  g.add(buildDome());
+  g.add(buildDome(tier));
   g.add(buildSun());
-  g.add(buildHaze());
+  g.add(buildHaze(tier));
   g.add(buildRays());
   g.add(buildClouds(mulberry32(SKY_SEED)));
   // Medium/High only (scene.ts toggles by name): a higher, paler second layer.
@@ -360,8 +388,9 @@ export function updateSky(sky: Group, t: number): void {
   if (hi !== null) hi.rotation.y = -0.7 * a;
   const haze = (sky.userData.haze ??= sky.getObjectByName('horizonHaze') ?? null) as Mesh | null;
   if (haze !== null) {
+    // normal blending clamps opacity at 1, so breathe between 0.75 and 1
     (haze.material as MeshBasicMaterial).opacity =
-      1 + 0.25 * Math.sin((t / GLOW_PERIOD) * Math.PI * 2);
+      0.875 + 0.125 * Math.sin((t / GLOW_PERIOD) * Math.PI * 2);
   }
 }
 
