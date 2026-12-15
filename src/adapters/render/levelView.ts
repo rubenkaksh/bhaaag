@@ -24,7 +24,13 @@ import { buildStrategyFeatures, minSolidZ } from './strategyView';
 import { buildHouseDecor } from './decor/houseV2';
 import { STYLE_BODY, STYLE_PARAPET } from '../../content/house/houseSpec';
 import type { HouseSpec, PropSpec } from '../../content/house/houseSpec';
-import { setTerrainBreaks, setTerrainExtent, setTerrainField, setTerrainProfile } from './terrain';
+import {
+  groundBases,
+  setTerrainBreaks,
+  setTerrainExtent,
+  setTerrainField,
+  setTerrainProfile,
+} from './terrain';
 import { tileNormal, tileTexture } from './tileTexture';
 
 // Palette: desaturated warm world, three-colour language on top (gold interactive,
@@ -326,10 +332,16 @@ export function buildLevelMeshes(world: World, opts: BuildLevelOpts = {}): Group
   );
   if (opts.graph !== undefined) {
     g.add(
-      buildHouseDecor(opts.graph.houses, opts.graph.props, opts.graph.seed, {
-        look: opts.graph.look,
-        deckClear: opts.graph.kitSkip !== undefined,
-      }),
+      buildHouseDecor(
+        // flat-floor levels draw no hillside, so there is no ground to reach for
+        scenery ? groundBases(opts.graph.houses) : opts.graph.houses,
+        opts.graph.props,
+        opts.graph.seed,
+        {
+          look: opts.graph.look,
+          deckClear: opts.graph.kitSkip !== undefined,
+        },
+      ),
     );
     const gully = buildGully(world, opts.graph.patches ?? []);
     if (gully !== null) g.add(gully);
