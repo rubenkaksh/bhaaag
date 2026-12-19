@@ -4,6 +4,9 @@
 // is what is drawn. Outside it the ground blends into forested foothills that rise toward the
 // mountain ranges (render/backdrop.ts), and below the last house it levels into a valley floor.
 // These three mirror tools/genLevel.mjs (a node script, not importable here); a test pins them.
+import { HK } from '../../content/house/houseSpec';
+import type { HouseSpec } from '../../content/house/houseSpec';
+
 export const GRADE = Math.tan((20 * Math.PI) / 180); // metres of drop per metre of z
 export const GROUND_Y0 = -8; // surface height at z = 0 (the first roof top is y = 0)
 export const HILL_HALF_X = 34; // collider hill half width
@@ -187,4 +190,25 @@ export function terrainY(x: number, z: number): number {
   const out = ax - BLEND_X0;
   const bowl = 0.0014 * out * out + 0.05 * out;
   return base + w * (bowl + 3.2 * wobble(x, z) * smooth(BLEND_X0, BLEND_X0 + 60, ax));
+}
+
+/** How far a grounded house base goes under the lowest ground sample. The drawn mesh is linear between grid lines, so
+ *  across a terrace step it runs up to about one step below terrainY; the extra depth is hidden under the ground. */
+const BASE_SINK = TERRACE_H;
+
+/**
+ * Houses hang from their collider deck at a fixed kit height, so on a terraced hill the base can stop metres above the
+ * ground (T515). Returns copies whose plinth (`below`) reaches the lowest ground under the footprint. Render only:
+ * call after the level's terrain profile and field are set. A house already deep enough keeps its own `below`.
+ */
+export function groundBases(houses: readonly HouseSpec[]): HouseSpec[] {
+  return houses.map((h) => {
+    let low = Infinity;
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        low = Math.min(low, terrainY(h.cx + i * HK.half, h.cz + j * HK.half));
+      }
+    }
+    return { ...h, below: Math.max(h.below ?? 1, h.groundY - low + BASE_SINK) };
+  });
 }
